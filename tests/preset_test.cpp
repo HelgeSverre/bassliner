@@ -13,8 +13,10 @@ int main() {
         "Gallop", "Octave jumper", "Growl", "Sub and click",
         "Rolling octave", "Offbeat lift", "Skip roll", "Acid seventh",
         "Minor climb", "Wide arp", "Low drop", "Top hop",
+        "Ramp roll", "Dotted push", "Three three two", "Octave weave",
+        "Phrygian line",
     };
-    CHECK(kPrograms.size() == 16);
+    CHECK(kPrograms.size() == 21);
     for (std::size_t i = 0; i < kPrograms.size(); ++i) {
         const Program& program = kPrograms[i];
         CHECK(std::strcmp(program.name, names[i]) == 0);
@@ -62,6 +64,12 @@ int main() {
     CHECK(!kPrograms[13].pattern.steps[15].on);
     CHECK(!kPrograms[14].pattern.steps[7].on);
     CHECK(delayPresetIndex(kPrograms[11].values) == 1);
+    CHECK(kPrograms[16].pattern.steps[3].gate == 90);
+    CHECK(kPrograms[17].values[kParameterSeqSteps] == 12.0f);
+    CHECK(kPrograms[17].pattern.steps[10].octave == 1);
+    CHECK(kPrograms[18].pattern.steps[14].offset == -2);
+    CHECK(kPrograms[19].pattern.steps[1].octave == -1);
+    CHECK(kPrograms[20].pattern.steps[6].offset == 3);
 
     // No two presets are the same.
     for (std::size_t a = 0; a < kPrograms.size(); ++a) {

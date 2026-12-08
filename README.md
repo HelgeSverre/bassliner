@@ -365,10 +365,19 @@ presets:
 | 13 | Wide arp | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Wide 1/8 delay. |
 | 14 | Low drop | Two low notes, then the key, with a rest at the end of each half bar | Square with a triangle an octave down, Hard drive. |
 | 15 | Top hop | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, Digital drive, Triplet delay. |
+| 16 | Ramp roll | Sixteenths that get longer through each beat | Two saws, long filter decay, Soft drive. |
+| 17 | Dotted push | A note on every third sixteenth, then two short notes an octave up; 12 steps | Square and saw, Wide 1/8 delay. |
+| 18 | Three three two | Three, three and two sixteenths, two times | Saw and square, Low-pass 12 dB, Light drive, Midbass slap delay. |
+| 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key | Resonant table, LFO 1 on Position, Trance 3/16 delay. |
+| 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, Hard drive, Offbeat 1/4 delay. |
 
 Presets 8 to 15 have patterns after the Trance bank of HY-SeqCollection2
 by HY-Plugins, with changes. That bank has slides; Bassliner has none, so a
 step with a slide there has a gate of 100 % here.
+
+Presets 16 to 20 have patterns after the factory bank of HY-SEQ32 by
+HY-Plugins, with changes. Ramp roll has a rise of the gate where that bank
+has a rise of the velocity.
 
 ## Parameters
 

@@ -76,7 +76,7 @@ struct Program {
     Pattern pattern;
 };
 
-inline constexpr std::size_t kProgramCount = 16;
+inline constexpr std::size_t kProgramCount = 21;
 
 namespace detail {
 
@@ -476,6 +476,164 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
         }),
     };
     setDelay(programs[15].values, 4);
+
+    // Presets 16 to 20 have patterns after the factory bank of HY-Plugins
+    // HY-SEQ32, with changes.
+
+    // Sixteenths that get longer through each beat. The source has a rise
+    // of the velocity; here it is a rise of the gate.
+    programs[16] = {
+        "Ramp roll",
+        programValues({
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Detune, 8.0f},
+            {kParameterOsc2Level, 70.0f},
+            {kParameterFilterCutoff, 300.0f},
+            {kParameterFilterResonance, 22.0f},
+            {kParameterFilterEnv, 46.0f},
+            {kParameterFilterDecay, 190.0f},
+            {kParameterAmpRelease, 25.0f},
+            {kParameterDriveType, kDriveSoft},
+            {kParameterDriveAmount, 30.0f},
+        }),
+        linePattern({
+            {0, 0, 30},
+            {0, 0, 45},
+            {0, 0, 65},
+            {0, 0, 90},
+        }),
+    };
+
+    // A note on every third sixteenth, then two short notes an octave up.
+    // Twelve steps: the pattern moves against the bar.
+    programs[17] = {
+        "Dotted push",
+        programValues({
+            {kParameterSeqSteps, 12.0f},
+            {kParameterOsc1Wave, kWaveSquare},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 60.0f},
+            {kParameterFilterCutoff, 360.0f},
+            {kParameterFilterResonance, 26.0f},
+            {kParameterFilterEnv, 40.0f},
+            {kParameterFilterDecay, 150.0f},
+            {kParameterAmpRelease, 45.0f},
+        }),
+        linePattern({
+            {0, 0, 70},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 70},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 70},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 70},
+            {0, 1, 30},
+            {0, 1, 30},
+            {0, 0, 70},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 70},
+        }),
+    };
+    setDelay(programs[17].values, 2);
+
+    // Three and three and two sixteenths, two times, with a note a whole
+    // tone down before the last one.
+    programs[18] = {
+        "Three three two",
+        programValues({
+            {kParameterOsc2Level, 75.0f},
+            {kParameterFilterType, kFilterLowPass12},
+            {kParameterFilterCutoff, 400.0f},
+            {kParameterFilterResonance, 16.0f},
+            {kParameterFilterEnv, 42.0f},
+            {kParameterFilterDecay, 160.0f},
+            {kParameterAmpRelease, 50.0f},
+            {kParameterDriveType, kDriveLight},
+            {kParameterDriveAmount, 35.0f},
+        }),
+        linePattern({
+            {0, 0, 80},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 80},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 80},
+            {0, 0, 0},
+            {0, 0, 80},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 80},
+            {0, 0, 0},
+            {0, 0, 0},
+            {-2, 0, 60},
+            {0, 0, 60},
+        }),
+    };
+    setDelay(programs[18].values, 5);
+
+    // Sixteenths: the key, an octave down, an octave up, the key.
+    programs[19] = {
+        "Octave weave",
+        programValues({
+            {kParameterOsc1Wave, kWaveTable},
+            {kParameterOsc1Table, 2.0f},
+            {kParameterOsc1Position, 30.0f},
+            {kParameterOsc2Level, 45.0f},
+            {kParameterFilterCutoff, 500.0f},
+            {kParameterFilterResonance, 20.0f},
+            {kParameterFilterEnv, 34.0f},
+            {kParameterFilterDecay, 120.0f},
+            {kParameterAmpRelease, 30.0f},
+            {lfoParameter(0, kLfoFieldRate), 2.0f},
+            {lfoParameter(0, kLfoFieldDest1), kDestinationPosition},
+            {lfoParameter(0, kLfoFieldAmount1), 40.0f},
+        }),
+        linePattern({
+            {0, 0, 60},
+            {0, -1, 60},
+            {0, 1, 45},
+            {0, 0, 60},
+        }),
+    };
+    setDelay(programs[19].values, 1);
+
+    // Sixteenths on the key, with the minor second and a minor third an
+    // octave up.
+    programs[20] = {
+        "Phrygian line",
+        programValues({
+            {kParameterOsc1Wave, kWaveSquare},
+            {kParameterOsc1Width, 30.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 55.0f},
+            {kParameterFilterCutoff, 280.0f},
+            {kParameterFilterResonance, 48.0f},
+            {kParameterFilterEnv, 50.0f},
+            {kParameterFilterDecay, 140.0f},
+            {kParameterAmpRelease, 35.0f},
+            {kParameterDriveType, kDriveHard},
+            {kParameterDriveAmount, 25.0f},
+        }),
+        linePattern({
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {1, 0, 55},
+            {0, 0, 55},
+            {3, 1, 55},
+            {0, 0, 55},
+        }),
+    };
+    setDelay(programs[20].values, 3);
     return programs;
 }
 
