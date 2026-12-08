@@ -1,0 +1,90 @@
+// The factory presets and the delay presets.
+
+#include <cstring>
+
+#include "Presets.hpp"
+#include "check.h"
+
+using namespace bassliner::plugin;
+
+int main() {
+    const char* const names[] = {
+        "Init", "Offbeat classic", "Rolling midbass", "Triplet bass",
+        "Gallop", "Octave jumper", "Growl", "Sub and click",
+        "Rolling octave", "Offbeat lift", "Skip roll", "Acid seventh",
+        "Minor climb", "Wide arp", "Low drop", "Top hop",
+    };
+    CHECK(kPrograms.size() == 16);
+    for (std::size_t i = 0; i < kPrograms.size(); ++i) {
+        const Program& program = kPrograms[i];
+        CHECK(std::strcmp(program.name, names[i]) == 0);
+        for (std::uint32_t p = 0; p < kParameterCount; ++p)
+            CHECK(clampParameter(p, program.values[p]) == program.values[p]);
+        for (const Step& step : program.pattern.steps)
+            CHECK(limitStep(step) == step);
+        // Each preset is found again, also after a small rounding error.
+        CHECK(programIndex(program.values, program.pattern) ==
+              static_cast<int>(i));
+        ParameterValues rounded = program.values;
+        rounded[kParameterFilterCutoff] *= 1.0001f;
+        rounded[kParameterVolume] += 0.001f;
+        CHECK(programIndex(rounded, program.pattern) == static_cast<int>(i));
+        // A preset has at least one note in the length of its pattern.
+        bool note = false;
+        for (int s = 0; s < static_cast<int>(program.values[kParameterSeqSteps]); ++s)
+            note = note || program.pattern.steps[static_cast<std::size_t>(s)].on;
+        CHECK(note);
+    }
+
+    // Init is the list of default values.
+    CHECK(kPrograms[0].values == defaultValues());
+    CHECK(kPrograms[0].pattern == Pattern{});
+
+    // A change makes "Custom".
+    ParameterValues changed = kPrograms[1].values;
+    changed[kParameterFilterCutoff] = 900.0f;
+    CHECK(programIndex(changed, kPrograms[1].pattern) == -1);
+    Pattern pattern = kPrograms[1].pattern;
+    pattern.steps[3].offset = 3;
+    CHECK(programIndex(kPrograms[1].values, pattern) == -1);
+
+    // The patterns that the README names.
+    CHECK(!kPrograms[1].pattern.steps[0].on && kPrograms[1].pattern.steps[1].on);
+    CHECK(kPrograms[1].values[kParameterSeqRate] == 1.0f);
+    CHECK(!kPrograms[2].pattern.steps[4].on && kPrograms[2].pattern.steps[7].on);
+    CHECK(kPrograms[3].values[kParameterSeqSteps] == 12.0f);
+    CHECK(kPrograms[5].pattern.steps[2].octave == 1);
+    CHECK(kPrograms[6].values[kParameterOsc1Table] == 3.0f);
+    CHECK(kPrograms[8].pattern.steps[2].octave == 1);
+    CHECK(kPrograms[11].pattern.steps[3].offset == 10);
+    CHECK(kPrograms[11].pattern.steps[5].gate == 100);
+    CHECK(kPrograms[13].pattern.steps[7].octave == 2);
+    CHECK(!kPrograms[13].pattern.steps[15].on);
+    CHECK(!kPrograms[14].pattern.steps[7].on);
+    CHECK(delayPresetIndex(kPrograms[11].values) == 1);
+
+    // No two presets are the same.
+    for (std::size_t a = 0; a < kPrograms.size(); ++a) {
+        for (std::size_t b = a + 1; b < kPrograms.size(); ++b)
+            CHECK(std::strcmp(kPrograms[a].name, kPrograms[b].name) != 0);
+    }
+
+    // The delay presets.
+    CHECK(kDelayPresets.size() == 8);
+    CHECK(delayPresetIndex(defaultValues()) == 0);
+    for (std::size_t i = 0; i < kDelayPresets.size(); ++i) {
+        ParameterValues values = defaultValues();
+        detail::setDelay(values, i);
+        CHECK(delayPresetIndex(values) == static_cast<int>(i));
+        for (const auto parameter : {kParameterDelayTime, kParameterDelayFeedback,
+                                     kParameterDelayLowCut, kParameterDelayMix})
+            CHECK(clampParameter(parameter, values[parameter]) ==
+                  values[parameter]);
+    }
+    CHECK(delayPresetIndex(kPrograms[2].values) == 5);
+    CHECK(delayPresetIndex(kPrograms[5].values) == 1);
+    ParameterValues custom = kPrograms[5].values;
+    custom[kParameterDelayFeedback] = 60.0f;
+    CHECK(delayPresetIndex(custom) == -1);
+    return test::result("preset");
+}
