@@ -2,7 +2,9 @@
 
 // The voice: the signal path of README.md.
 //
-//   sequencer -> Osc 1 + Osc 2 -> Filter -> Amp -> Drive -> Delay -> Volume
+//   sequencer -> Osc 1 + Osc 2 -> Filter -> Amp -> Drive -> Tone -+-> Width
+//                Sub -> Amp ------------------------------------+   Delay
+//                                                                   Volume
 
 #include <algorithm>
 #include <array>
@@ -20,6 +22,7 @@
 #include "lfo.h"
 #include "oscillator.h"
 #include "wavetable.h"
+#include "width.h"
 
 namespace bassliner::plugin {
 
@@ -42,6 +45,12 @@ inline constexpr double kCutoffKey = 36.0;
 inline constexpr double kEnvOctaves = 6.0;
 // The range of pitch bend in semitones.
 inline constexpr double kBendRange = 2.0;
+// A time of an envelope is the time to 0.1 % of the way: 6.9 time constants.
+inline constexpr double kTimeConstants = 6.9078;
+// A note with an accent at an Accent of 100 %: the gain before the drive,
+// and what the filter envelope adds to the cutoff, in octaves.
+inline constexpr double kAccentGain = 2.82;
+inline constexpr double kAccentOctaves = 1.5;
 
 // The change of each destination for an LFO value of +1 at an Amount of
 // 100 %. The unit is that of the control: semitones, a share from 0 to 1,
@@ -78,6 +87,7 @@ public:
         filterEnvelope_.setSampleRate(sampleRate_);
         drive_.setSampleRate(sampleRate_);
         delay_.setSampleRate(sampleRate_);
+        width_.setSampleRate(sampleRate_);
         controlKeep_ = std::exp(-kControlInterval / (0.005 * sampleRate_));
         gainKeep_ = std::exp(-1.0 / (0.005 * sampleRate_));
     }
@@ -86,7 +96,15 @@ public:
         sequencer_.reset();
         osc1_.reset();
         osc2_.reset();
+        sub_.reset();
         filter_.reset();
+        width_.reset();
+        tone1_ = 0.0;
+        tone2_ = 0.0;
+        pitch_ = 60.0;
+        pitchEnvelope_ = 0.0;
+        accent_ = 0.0;
+        accentTarget_ = 0.0;
         ampEnvelope_.reset();
         filterEnvelope_.reset();
         drive_.reset();
@@ -155,11 +173,39 @@ public:
         }
         if (tick.noteOn) {
             note_ = std::clamp(static_cast<double>(tick.note), 0.0, 127.0);
+            pitch_ = note_;
+            pitchEnvelope_ = 1.0;
+            accentTarget_ = tick.accent ? 1.0 : 0.0;
+            // A new note after silence has its accent at once.
+            if (!ampEnvelope_.active())
+                accent_ = accentTarget_;
             osc1_.reset();
             osc2_.reset();
+            sub_.reset();
+            // The sub oscillator starts at the phase of the first harmonic
+            // of Osc 1, so the two add. The saw starts half a cycle and
+            // the triangle three quarters of a cycle after a sine; a frame
+            // of a table has its own phase.
+            const int wave = static_cast<int>(p_[kParameterOsc1Wave]);
+            const double phase =
+                wave == dsp::kWaveSaw        ? 0.5
+                : wave == dsp::kWaveTriangle ? 0.75
+                : wave == dsp::kWaveTable
+                    ? tables_->firstHarmonicPhase(
+                          static_cast<int>(p_[kParameterOsc1Table]),
+                          p_[kParameterOsc1Position] / 100.0
+                      )
+                    : 0.0;
+            sub_.reset(phase - std::floor(phase));
             ampEnvelope_.gate(true);
             filterEnvelope_.gate(true);
             restartLfos(dsp::kLfoEachStep);
+            controlCount_ = 0;
+        }
+        if (tick.glide) {
+            // The note goes on: the pitch moves to the new note.
+            note_ = std::clamp(static_cast<double>(tick.note), 0.0, 127.0);
+            accentTarget_ = tick.accent ? 1.0 : 0.0;
             controlCount_ = 0;
         }
 
@@ -172,7 +218,9 @@ public:
 
         filterEnvelope_.next();
         const double amp = ampEnvelope_.next();
+        accent_ = accentTarget_ + (accent_ - accentTarget_) * gainKeep_;
         double voice = 0.0;
+        double sub = 0.0;
         if (ampEnvelope_.active()) {
             const double first =
                 wave1_ == dsp::kWaveTable
@@ -182,15 +230,41 @@ public:
                           osc1_.advance(increment1_),
                           increment1_
                       )
-                    : osc1_.next(wave1_, increment1_, width_);
+                    : osc1_.next(wave1_, increment1_, pulseWidth_);
             const double second = osc2_.next(wave2_, increment2_, 0.5);
             // Two oscillators at full level are not louder than 1.4.
             const double sum =
                 (first + level2_ * second) / (1.0 + 0.4 * level2_);
-            voice = filter_.process(sum, filterType_) * amp;
+            voice = filter_.process(sum, filterType_) * amp *
+                    (1.0 + (kAccentGain - 1.0) * accentAmount_ * accent_);
+            if (subLevel_ > 0.0) {
+                const double t = sub_.advance(incrementSub_);
+                // Sine and triangle start at 0.
+                const double wave =
+                    subWave_ == kSubSine ? std::sin(dsp::kTwoPi * t)
+                    : subWave_ == kSubTriangle
+                        ? 1.0 - 4.0 * std::abs(t - std::floor(t + 0.25) - 0.25)
+                        : dsp::Oscillator::shape(
+                              dsp::kWaveSquare,
+                              t,
+                              incrementSub_,
+                              0.5
+                          );
+                sub = wave * subLevel_ * amp;
+            }
         }
-        const double driven =
+        double driven =
             drive_.process(voice, driveType_, driveAmount_, driveMix_);
+        if (toneOn_) {
+            // Two low-pass filters of 6 dB per octave in a row.
+            tone1_ = driven + (tone1_ - driven) * toneKeep_;
+            tone2_ = tone1_ + (tone2_ - tone1_) * toneKeep_;
+            driven = tone2_;
+        }
+        const double side = width_.process(driven, widthAmount_);
+        // The sub oscillator goes around the filter, the drive, the width
+        // and the delay.
+        const double centre = driven + sub;
 
         double left = 0.0;
         double right = 0.0;
@@ -204,8 +278,8 @@ public:
         );
         gain_ = gainTarget_ + (gain_ - gainTarget_) * gainKeep_;
         return {
-            (driven + delayMix_ * left) * gain_,
-            (driven + delayMix_ * right) * gain_,
+            (centre + side + delayMix_ * left) * gain_,
+            (centre - side + delayMix_ * right) * gain_,
         };
     }
 
@@ -278,12 +352,32 @@ private:
         filterType_ = static_cast<int>(p_[kParameterFilterType]);
         driveType_ = static_cast<int>(p_[kParameterDriveType]);
 
-        const double pitch = note_ + bend_ + move[dsp::kDestinationPitch];
+        // A slide: the pitch goes to the note along an exponential curve.
+        const double slide = std::max(5.0, static_cast<double>(p_[kParameterSlideTime]));
+        pitch_ = note_ + (pitch_ - note_) *
+                             std::exp(-kTimeConstants * seconds / (slide / 1000.0));
+        if (std::abs(pitch_ - note_) < 1.0e-4)
+            pitch_ = note_;
+        // The pitch envelope: Osc 1 and Osc 2 start away from the note.
+        const double dive = pitchEnvelope_ * p_[kParameterPitchEnvAmount];
+        pitchEnvelope_ *= std::exp(
+            -kTimeConstants * seconds /
+            (std::max(1.0, static_cast<double>(p_[kParameterPitchEnvDecay])) / 1000.0));
+
+        const double base = pitch_ + bend_ + move[dsp::kDestinationPitch];
+        const double pitch = base + dive;
+        subWave_ = static_cast<int>(p_[kParameterSubWave]);
+        incrementSub_ = increment(base - 12.0 * p_[kParameterSubOctave]);
+        accentAmount_ = p_[kParameterAccent] / 100.0;
+        widthAmount_ = p_[kParameterWidth] / 100.0;
+        const double tone = p_[kParameterDriveTone];
+        toneOn_ = tone < 19990.0;
+        toneKeep_ = std::exp(-dsp::kTwoPi * std::min(tone, 0.45 * sampleRate_) / sampleRate_);
         increment1_ = increment(pitch + p_[kParameterOsc1Tune]);
         increment2_ = increment(
             pitch + p_[kParameterOsc2Tune] +
             (p_[kParameterOsc2Detune] + move[dsp::kDestinationDetune]) / 100.0);
-        width_ = std::clamp(
+        pulseWidth_ = std::clamp(
             p_[kParameterOsc1Width] / 100.0 + move[dsp::kDestinationWidth],
             0.05,
             0.95
@@ -311,6 +405,7 @@ private:
             0.0,
             1.0
         );
+        const double subLevel = p_[kParameterSubLevel] / 100.0;
         const double cutoff = std::log2(static_cast<double>(p_[kParameterFilterCutoff]));
         const bool first = !smoothed_;
         if (first) {
@@ -318,7 +413,9 @@ private:
             level2_ = level2;
             delayMix_ = delayMix;
             cutoff_ = cutoff;
+            subLevel_ = subLevel;
         } else {
+            subLevel_ = subLevel + (subLevel_ - subLevel) * controlKeep_;
             level2_ = level2 + (level2_ - level2) * controlKeep_;
             delayMix_ = delayMix + (delayMix_ - delayMix) * controlKeep_;
             cutoff_ = cutoff + (cutoff_ - cutoff) * controlKeep_;
@@ -326,8 +423,10 @@ private:
 
         const double octaves =
             cutoff_ +
-            p_[kParameterFilterKey] / 100.0 * (note_ + bend_ - kCutoffKey) / 12.0 +
-            p_[kParameterFilterEnv] / 100.0 * kEnvOctaves * filterEnvelope_.level() +
+            p_[kParameterFilterKey] / 100.0 * (pitch_ + bend_ - kCutoffKey) / 12.0 +
+            (p_[kParameterFilterEnv] / 100.0 * kEnvOctaves +
+             kAccentOctaves * accentAmount_ * accent_) *
+                filterEnvelope_.level() +
             move[dsp::kDestinationCutoff];
         filter_.set(
             std::exp2(std::clamp(octaves, 4.0, 15.0)),
@@ -362,6 +461,8 @@ private:
     Transport transport_;
     dsp::Oscillator osc1_;
     dsp::Oscillator osc2_;
+    dsp::Oscillator sub_;
+    dsp::Width width_;
     dsp::Filter filter_;
     dsp::Envelope ampEnvelope_;
     dsp::Envelope filterEnvelope_;
@@ -373,6 +474,12 @@ private:
     double quarters_ = 0.0;
     double quartersPerSample_ = 0.0;
     double note_ = 60.0;
+    double pitch_ = 60.0;         // the note, with the slide
+    double pitchEnvelope_ = 0.0;  // from 1 to 0
+    double accent_ = 0.0;         // from 0 to 1, without steps
+    double accentTarget_ = 0.0;
+    double tone1_ = 0.0;
+    double tone2_ = 0.0;
     double bend_ = 0.0; // semitones
     int controlCount_ = 0;
     double controlKeep_ = 0.0;
@@ -387,8 +494,15 @@ private:
     int driveType_ = 0;
     double increment1_ = 0.0;
     double increment2_ = 0.0;
-    double width_ = 0.5;
+    double pulseWidth_ = 0.5;
     double position_ = 0.0;
+    int subWave_ = 0;
+    double incrementSub_ = 0.0;
+    double subLevel_ = 0.0;
+    double accentAmount_ = 0.5;
+    double widthAmount_ = 0.0;
+    double toneKeep_ = 0.0;
+    bool toneOn_ = false;
     double level2_ = 0.0;
     double cutoff_ = 14.0; // log2 of Hz
     double driveAmount_ = 0.0;

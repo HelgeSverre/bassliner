@@ -102,8 +102,8 @@ inline void setDelay(ParameterValues& values, const std::size_t preset) noexcept
 }
 
 // A pattern from a text with one character for each step: `x` is a note,
-// `^` a note one octave up, `.` a rest. A text shorter than 16 characters
-// repeats.
+// `^` a note one octave up, `.` a rest. `X` and `!` are `x` and `^` with an
+// accent. A text shorter than 16 characters repeats.
 inline Pattern programPattern(const char* const text, const int gate) noexcept {
     Pattern pattern;
     std::size_t length = 0;
@@ -111,16 +111,28 @@ inline Pattern programPattern(const char* const text, const int gate) noexcept {
         ++length;
     for (std::size_t i = 0; i < pattern.steps.size(); ++i) {
         const char mark = text[i % length];
-        pattern.steps[i] = {mark != '.', 0, mark == '^' ? 1 : 0, gate};
+        pattern.steps[i] = {
+            mark != '.',
+            0,
+            mark == '^' || mark == '!' ? 1 : 0,
+            gate,
+            false,
+            mark == 'X' || mark == '!',
+        };
     }
     return pattern;
 }
+
+// The marks of a step of a line.
+inline constexpr int kSlide = 1;
+inline constexpr int kAccent = 2;
 
 // One step of a line. A gate of 0 is a rest.
 struct Note {
     int offset;
     int octave;
     int gate;
+    int marks = 0;
 };
 
 // A pattern from a list of steps. A list shorter than 16 steps repeats.
@@ -133,6 +145,8 @@ inline Pattern linePattern(const std::initializer_list<Note> notes) noexcept {
             note.offset,
             note.octave,
             note.gate > 0 ? note.gate : kGateDefault,
+            (note.marks & kSlide) != 0,
+            (note.marks & kAccent) != 0,
         };
     }
     return pattern;
@@ -144,42 +158,60 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
 
     programs[0] = {"Init", defaultValues(), Pattern{}};
 
-    // A note on the second eighth of each beat.
+    // A note on the second eighth of each beat. The filter starts open and
+    // closes in the length of the note.
     programs[1] = {
         "Offbeat classic",
         programValues({
             {kParameterSeqRate, 1.0f},
-            {kParameterOsc2Level, 70.0f},
-            {kParameterFilterCutoff, 260.0f},
-            {kParameterFilterResonance, 18.0f},
-            {kParameterFilterEnv, 42.0f},
-            {kParameterFilterDecay, 170.0f},
-            {kParameterAmpRelease, 45.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Detune, 4.0f},
+            {kParameterOsc2Level, 60.0f},
+            {kParameterFilterCutoff, 160.0f},
+            {kParameterFilterResonance, 5.0f},
+            {kParameterFilterEnv, 75.0f},
+            {kParameterFilterDecay, 450.0f},
+            {kParameterFilterSustain, 8.0f},
+            {kParameterAmpRelease, 60.0f},
+            {kParameterDriveType, kDriveSoft},
+            {kParameterDriveAmount, 20.0f},
+            {kParameterDriveTone, 6000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterPitchEnvAmount, 7.0f},
+            {kParameterPitchEnvDecay, 30.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterVolume, -6.0f},
         }),
-        programPattern(".x", 85),
+        programPattern(".x", 90),
     };
 
-    // Three sixteenths after each beat.
+    // Three sixteenths after each beat. The first one is the soft one.
     programs[2] = {
         "Rolling midbass",
         programValues({
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
-            {kParameterOsc2Detune, 11.0f},
-            {kParameterOsc2Level, 85.0f},
-            {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 520.0f},
-            {kParameterFilterResonance, 12.0f},
-            {kParameterFilterEnv, 38.0f},
-            {kParameterFilterDecay, 130.0f},
-            {kParameterAmpRelease, 30.0f},
-            {kParameterDriveType, kDriveRectify},
-            {kParameterDriveAmount, 22.0f},
-            {kParameterDriveMix, 45.0f},
+            {kParameterOsc2Detune, 5.0f},
+            {kParameterOsc2Level, 70.0f},
+            {kParameterFilterCutoff, 210.0f},
+            {kParameterFilterResonance, 8.0f},
+            {kParameterFilterEnv, 65.0f},
+            {kParameterFilterDecay, 300.0f},
+            {kParameterFilterSustain, 5.0f},
+            {kParameterAmpRelease, 45.0f},
+            {kParameterDriveType, kDriveLight},
+            {kParameterDriveAmount, 25.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 35.0f},
+            {kParameterAccent, 55.0f},
+            {kParameterVolume, -9.0f},
         }),
-        programPattern(".xxx", 70),
+        programPattern(".xXX", 65),
     };
-    setDelay(programs[2].values, 5);
 
     // Triplets, with a rest on the beat. Twelve steps are one bar.
     programs[3] = {
@@ -188,45 +220,81 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterSeqRate, 2.0f},
             {kParameterSeqSteps, 12.0f},
             {kParameterOsc1Wave, kWaveSquare},
-            {kParameterFilterCutoff, 210.0f},
-            {kParameterFilterResonance, 45.0f},
-            {kParameterFilterEnv, 48.0f},
-            {kParameterFilterDecay, 120.0f},
-            {kParameterAmpRelease, 40.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 50.0f},
+            {kParameterFilterCutoff, 240.0f},
+            {kParameterFilterResonance, 20.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 330.0f},
+            {kParameterAmpRelease, 45.0f},
+            {kParameterDriveType, kDriveHard},
+            {kParameterDriveAmount, 30.0f},
+            {kParameterDriveTone, 4500.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterAccent, 50.0f},
+            {kParameterVolume, -8.0f},
         }),
-        programPattern(".xx", 75),
+        programPattern(".xX", 70),
     };
 
-    // An eighth and two sixteenths.
+    // Two sixteenths before each beat. The second one is short.
     programs[4] = {
         "Gallop",
         programValues({
-            {kParameterFilterCutoff, 380.0f},
+            {kParameterFilterCutoff, 220.0f},
             {kParameterFilterResonance, 10.0f},
-            {kParameterFilterEnv, 40.0f},
-            {kParameterFilterDecay, 110.0f},
-            {kParameterAmpRelease, 70.0f},
+            {kParameterFilterEnv, 65.0f},
+            {kParameterFilterDecay, 260.0f},
+            {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveHard},
-            {kParameterDriveAmount, 40.0f},
+            {kParameterDriveAmount, 35.0f},
+            {kParameterDriveTone, 4500.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterPitchEnvAmount, 5.0f},
+            {kParameterPitchEnvDecay, 25.0f},
+            {kParameterAccent, 45.0f},
+            {kParameterVolume, -6.0f},
         }),
-        programPattern("x.xx", 80),
+        linePattern({
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 80, kAccent},
+            {0, 0, 55},
+        }),
     };
-    // The first note of each beat lasts to the end of its step.
-    for (std::size_t i = 0; i < programs[4].pattern.steps.size(); i += 4)
-        programs[4].pattern.steps[i].gate = 100;
 
-    // Sixteenths that jump an octave.
+    // Sixteenths that jump an octave. A low note before a jump slides up.
     programs[5] = {
         "Octave jumper",
         programValues({
-            {kParameterOsc2Level, 60.0f},
-            {kParameterFilterCutoff, 450.0f},
-            {kParameterFilterResonance, 22.0f},
-            {kParameterFilterEnv, 35.0f},
-            {kParameterFilterDecay, 140.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 12.0f},
+            {kParameterOsc2Level, 35.0f},
+            {kParameterFilterCutoff, 180.0f},
+            {kParameterFilterResonance, 15.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 280.0f},
             {kParameterAmpRelease, 35.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 25.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterSlideTime, 60.0f},
+            {kParameterAccent, 40.0f},
+            {kParameterVolume, -9.0f},
         }),
-        programPattern("xx^xx^x^", 60),
+        linePattern({
+            {0, 0, 60},
+            {0, 0, 60, kSlide},
+            {0, 1, 60, kAccent},
+            {0, 0, 60},
+            {0, 0, 60, kSlide},
+            {0, 1, 60, kAccent},
+            {0, 0, 60, kSlide},
+            {0, 1, 60, kAccent},
+        }),
     };
     setDelay(programs[5].values, 1);
 
@@ -239,16 +307,22 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc1Wave, kWaveTable},
             {kParameterOsc1Table, 11.0f},
             {kParameterOsc1Position, 50.0f},
-            {kParameterOsc2Wave, kWaveTriangle},
-            {kParameterOsc2Tune, -12.0f},
-            {kParameterOsc2Level, 55.0f},
-            {kParameterFilterCutoff, 1600.0f},
-            {kParameterFilterResonance, 24.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Detune, 15.0f},
+            {kParameterOsc2Level, 50.0f},
+            {kParameterFilterCutoff, 500.0f},
+            {kParameterFilterResonance, 25.0f},
             {kParameterFilterEnv, 15.0f},
-            {kParameterFilterDecay, 200.0f},
+            {kParameterFilterDecay, 300.0f},
             {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveHard},
-            {kParameterDriveAmount, 50.0f},
+            {kParameterDriveAmount, 45.0f},
+            {kParameterDriveTone, 3500.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterWidth, 50.0f},
+            {kParameterVolume, -6.5f},
             {lfoParameter(0, kLfoFieldShape), kLfoSawDown},
             {lfoParameter(0, kLfoFieldRate), 8.0f},
             {lfoParameter(0, kLfoFieldRestart), kLfoEachStep},
@@ -261,24 +335,27 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
         programPattern(".xxx", 95),
     };
 
-    // A triangle with a very short filter envelope.
+    // A sine with a saw above it. A short filter envelope and a short pitch
+    // envelope make the click.
     programs[7] = {
         "Sub and click",
         programValues({
             {kParameterSeqRate, 1.0f},
-            {kParameterOsc1Wave, kWaveTriangle},
-            {kParameterFilterCutoff, 140.0f},
-            {kParameterFilterEnv, 85.0f},
-            {kParameterFilterDecay, 22.0f},
-            {kParameterAmpRelease, 50.0f},
-            {kParameterVolume, -4.0f},
+            {kParameterFilterCutoff, 90.0f},
+            {kParameterFilterEnv, 100.0f},
+            {kParameterFilterDecay, 60.0f},
+            {kParameterAmpRelease, 60.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 70.0f},
+            {kParameterPitchEnvAmount, 12.0f},
+            {kParameterPitchEnvDecay, 30.0f},
+            {kParameterVolume, -6.0f},
         }),
-        programPattern(".x", 85),
+        programPattern(".x", 90),
     };
 
     // Presets 8 to 15 have patterns after the Trance bank of HY-Plugins
-    // HY-SeqCollection2, with changes. A step with a slide there has a gate
-    // of 100 here.
+    // HY-SeqCollection2, with changes.
 
     // Three sixteenths after each beat, the second and the last one an
     // octave up.
@@ -287,31 +364,46 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
         programValues({
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
-            {kParameterOsc2Detune, 9.0f},
-            {kParameterOsc2Level, 80.0f},
-            {kParameterFilterCutoff, 420.0f},
-            {kParameterFilterResonance, 15.0f},
-            {kParameterFilterEnv, 40.0f},
-            {kParameterFilterDecay, 120.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterOsc2Detune, 6.0f},
+            {kParameterOsc2Level, 70.0f},
+            {kParameterFilterCutoff, 150.0f},
+            {kParameterFilterResonance, 10.0f},
+            {kParameterFilterEnv, 65.0f},
+            {kParameterFilterDecay, 320.0f},
+            {kParameterFilterSustain, 5.0f},
+            {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveLight},
             {kParameterDriveAmount, 30.0f},
+            {kParameterDriveTone, 5500.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterAccent, 50.0f},
+            {kParameterVolume, -9.0f},
         }),
-        programPattern(".x^x.xx^", 65),
+        programPattern(".x!X.xX!", 65),
     };
 
     // Two offbeat notes, then three sixteenths that go up an octave.
     programs[9] = {
         "Offbeat lift",
         programValues({
-            {kParameterOsc2Level, 65.0f},
-            {kParameterFilterCutoff, 300.0f},
-            {kParameterFilterResonance, 20.0f},
-            {kParameterFilterEnv, 45.0f},
-            {kParameterFilterDecay, 150.0f},
-            {kParameterAmpRelease, 40.0f},
+            {kParameterOsc2Wave, kWaveSquare},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 45.0f},
+            {kParameterFilterCutoff, 120.0f},
+            {kParameterFilterResonance, 10.0f},
+            {kParameterFilterEnv, 70.0f},
+            {kParameterFilterDecay, 420.0f},
+            {kParameterFilterSustain, 6.0f},
+            {kParameterAmpRelease, 50.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterWidth, 25.0f},
+            {kParameterAccent, 40.0f},
+            {kParameterVolume, -2.0f},
         }),
-        programPattern(".x.x.^x^", 75),
+        programPattern(".x.x.!x!", 75),
     };
     setDelay(programs[9].values, 3);
 
@@ -322,39 +414,47 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc1Wave, kWaveSquare},
             {kParameterOsc1Width, 35.0f},
             {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 480.0f},
-            {kParameterFilterResonance, 25.0f},
-            {kParameterFilterEnv, 36.0f},
-            {kParameterFilterDecay, 100.0f},
-            {kParameterAmpRelease, 35.0f},
+            {kParameterFilterCutoff, 300.0f},
+            {kParameterFilterResonance, 15.0f},
+            {kParameterFilterEnv, 55.0f},
+            {kParameterFilterDecay, 260.0f},
+            {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveSoft},
             {kParameterDriveAmount, 25.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterAccent, 45.0f},
+            {kParameterVolume, -5.0f},
         }),
-        programPattern(".x.x.xx.", 60),
+        programPattern(".x.x.xX.", 60),
     };
-    setDelay(programs[10].values, 5);
 
     // Sixteenths on the key, with a low octave, a minor seventh and a fifth.
+    // Two notes slide.
     programs[11] = {
         "Acid seventh",
         programValues({
-            {kParameterFilterCutoff, 240.0f},
-            {kParameterFilterResonance, 62.0f},
+            {kParameterFilterCutoff, 200.0f},
+            {kParameterFilterResonance, 70.0f},
             {kParameterFilterEnv, 55.0f},
-            {kParameterFilterDecay, 160.0f},
+            {kParameterFilterDecay, 350.0f},
             {kParameterAmpRelease, 45.0f},
-            {kParameterDriveType, kDriveSoft},
-            {kParameterDriveAmount, 35.0f},
+            {kParameterDriveType, kDriveHard},
+            {kParameterDriveAmount, 40.0f},
+            {kParameterDriveTone, 6000.0f},
+            {kParameterAccent, 70.0f},
+            {kParameterVolume, -4.5f},
         }),
         linePattern({
-            {0, 0, 55},
+            {0, 0, 55, kAccent},
             {0, 0, 55},
             {0, -1, 55},
-            {10, 0, 55},
+            {10, 0, 55, kAccent},
             {7, 0, 55},
-            {0, 0, 100},
+            {0, 0, 100, kSlide},
             {0, 0, 55},
-            {0, 0, 100},
+            {0, 0, 100, kSlide},
         }),
     };
     setDelay(programs[11].values, 1);
@@ -363,21 +463,28 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     programs[12] = {
         "Minor climb",
         programValues({
-            {kParameterOsc2Level, 55.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 12.0f},
+            {kParameterOsc2Level, 30.0f},
             {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 650.0f},
-            {kParameterFilterResonance, 18.0f},
-            {kParameterFilterEnv, 30.0f},
-            {kParameterFilterDecay, 140.0f},
-            {kParameterAmpRelease, 40.0f},
+            {kParameterFilterCutoff, 300.0f},
+            {kParameterFilterResonance, 12.0f},
+            {kParameterFilterEnv, 50.0f},
+            {kParameterFilterDecay, 350.0f},
+            {kParameterAmpRelease, 45.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 25.0f},
+            {kParameterWidth, 40.0f},
+            {kParameterAccent, 40.0f},
+            {kParameterVolume, -12.5f},
         }),
         linePattern({
             {0, 0, 55},
             {3, 0, 55},
             {7, 0, 55},
             {0, 0, 55},
-            {3, 1, 55},
-            {0, 1, 55},
+            {3, 1, 55, kAccent},
+            {0, 1, 55, kAccent},
             {0, 0, 55},
             {7, 0, 55},
         }),
@@ -391,16 +498,20 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc1Wave, kWaveTable},
             {kParameterOsc1Table, 0.0f},
             {kParameterOsc1Position, 40.0f},
-            {kParameterOsc2Level, 40.0f},
+            {kParameterOsc2Level, 0.0f},
             {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 900.0f},
-            {kParameterFilterResonance, 15.0f},
-            {kParameterFilterEnv, 28.0f},
-            {kParameterFilterDecay, 180.0f},
+            {kParameterFilterCutoff, 400.0f},
+            {kParameterFilterResonance, 12.0f},
+            {kParameterFilterEnv, 45.0f},
+            {kParameterFilterDecay, 400.0f},
             {kParameterAmpRelease, 60.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 20.0f},
+            {kParameterWidth, 60.0f},
+            {kParameterVolume, -9.5f},
             {lfoParameter(0, kLfoFieldRate), 1.0f},
             {lfoParameter(0, kLfoFieldDest1), kDestinationCutoff},
-            {lfoParameter(0, kLfoFieldAmount1), 25.0f},
+            {lfoParameter(0, kLfoFieldAmount1), 20.0f},
         }),
         linePattern({
             {0, 0, 50},
@@ -410,7 +521,7 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {2, 1, 50},
             {7, 1, 50},
             {10, 1, 50},
-            {0, 2, 50},
+            {0, 2, 50, kAccent},
             {10, 1, 50},
             {7, 1, 50},
             {2, 1, 50},
@@ -424,29 +535,35 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     setDelay(programs[13].values, 2);
 
     // Two low notes, then the key, with a rest at the end of each half
-    // bar.
+    // bar. The second low note slides up to the key.
     programs[14] = {
         "Low drop",
         programValues({
             {kParameterOsc1Wave, kWaveSquare},
-            {kParameterOsc2Wave, kWaveTriangle},
-            {kParameterOsc2Tune, -12.0f},
-            {kParameterOsc2Level, 75.0f},
-            {kParameterFilterCutoff, 330.0f},
-            {kParameterFilterResonance, 30.0f},
-            {kParameterFilterEnv, 44.0f},
-            {kParameterFilterDecay, 130.0f},
-            {kParameterAmpRelease, 35.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 50.0f},
+            {kParameterFilterCutoff, 220.0f},
+            {kParameterFilterResonance, 20.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 300.0f},
+            {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveHard},
-            {kParameterDriveAmount, 20.0f},
+            {kParameterDriveAmount, 25.0f},
+            {kParameterDriveTone, 4000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterSlideTime, 80.0f},
+            {kParameterAccent, 45.0f},
+            {kParameterVolume, -9.0f},
         }),
         linePattern({
             {0, -1, 60},
-            {0, -1, 100},
+            {0, -1, 60, kSlide},
+            {0, 0, 60, kAccent},
+            {0, 0, 60, kSlide},
             {0, 0, 60},
-            {0, 0, 100},
-            {0, 0, 60},
-            {0, 0, 60},
+            {0, 0, 60, kAccent},
             {0, 0, 60},
             {0, 0, 0},
         }),
@@ -460,21 +577,28 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 12.0f},
             {kParameterOsc2Detune, 6.0f},
-            {kParameterOsc2Level, 50.0f},
-            {kParameterFilterCutoff, 520.0f},
-            {kParameterFilterResonance, 28.0f},
-            {kParameterFilterEnv, 38.0f},
-            {kParameterFilterDecay, 110.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterOsc2Level, 40.0f},
+            {kParameterFilterCutoff, 200.0f},
+            {kParameterFilterResonance, 20.0f},
+            {kParameterFilterEnv, 55.0f},
+            {kParameterFilterDecay, 260.0f},
+            {kParameterAmpRelease, 35.0f},
             {kParameterDriveType, kDriveDigital},
             {kParameterDriveAmount, 18.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 35.0f},
+            {kParameterSlideTime, 70.0f},
+            {kParameterAccent, 40.0f},
+            {kParameterVolume, -8.0f},
         }),
         linePattern({
-            {0, 1, 60},
+            {0, 1, 60, kAccent},
             {0, 0, 60},
             {0, 0, 0},
-            {0, 0, 100},
-            {0, 1, 60},
+            {0, 0, 60, kSlide},
+            {0, 1, 60, kAccent},
             {0, 1, 60},
             {0, 0, 0},
             {0, 0, 60},
@@ -483,30 +607,37 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     setDelay(programs[15].values, 4);
 
     // Presets 16 to 20 have patterns after the factory bank of HY-Plugins
-    // HY-SEQ32, with changes.
+    // HY-SEQ32, with changes. A rise of the velocity there is an accent
+    // here.
 
-    // Sixteenths that get longer through each beat. The source has a rise
-    // of the velocity; here it is a rise of the gate.
+    // Sixteenths that get longer and louder through each beat.
     programs[16] = {
         "Ramp roll",
         programValues({
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
-            {kParameterOsc2Detune, 8.0f},
+            {kParameterOsc2Detune, 5.0f},
             {kParameterOsc2Level, 70.0f},
-            {kParameterFilterCutoff, 300.0f},
-            {kParameterFilterResonance, 22.0f},
-            {kParameterFilterEnv, 46.0f},
-            {kParameterFilterDecay, 190.0f},
-            {kParameterAmpRelease, 25.0f},
+            {kParameterFilterCutoff, 200.0f},
+            {kParameterFilterResonance, 12.0f},
+            {kParameterFilterEnv, 68.0f},
+            {kParameterFilterDecay, 380.0f},
+            {kParameterFilterSustain, 5.0f},
+            {kParameterAmpRelease, 30.0f},
             {kParameterDriveType, kDriveSoft},
             {kParameterDriveAmount, 30.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 25.0f},
+            {kParameterAccent, 55.0f},
+            {kParameterVolume, -7.5f},
         }),
         linePattern({
             {0, 0, 30},
             {0, 0, 45},
-            {0, 0, 65},
-            {0, 0, 90},
+            {0, 0, 65, kAccent},
+            {0, 0, 90, kAccent},
         }),
     };
 
@@ -520,11 +651,16 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
             {kParameterOsc2Level, 60.0f},
-            {kParameterFilterCutoff, 360.0f},
-            {kParameterFilterResonance, 26.0f},
-            {kParameterFilterEnv, 40.0f},
-            {kParameterFilterDecay, 150.0f},
+            {kParameterFilterCutoff, 170.0f},
+            {kParameterFilterResonance, 18.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 330.0f},
             {kParameterAmpRelease, 45.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterAccent, 45.0f},
+            {kParameterVolume, -6.0f},
         }),
         linePattern({
             {0, 0, 70},
@@ -537,8 +673,8 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {0, 0, 0},
             {0, 0, 0},
             {0, 0, 70},
-            {0, 1, 30},
-            {0, 1, 30},
+            {0, 1, 30, kAccent},
+            {0, 1, 30, kAccent},
             {0, 0, 70},
             {0, 0, 0},
             {0, 0, 0},
@@ -548,19 +684,28 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     setDelay(programs[17].values, 2);
 
     // Three and three and two sixteenths, two times, with a note a whole
-    // tone down before the last one.
+    // tone down that slides into the last one.
     programs[18] = {
         "Three three two",
         programValues({
-            {kParameterOsc2Level, 75.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Detune, 4.0f},
+            {kParameterOsc2Level, 60.0f},
             {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 400.0f},
-            {kParameterFilterResonance, 16.0f},
-            {kParameterFilterEnv, 42.0f},
-            {kParameterFilterDecay, 160.0f},
+            {kParameterFilterCutoff, 330.0f},
+            {kParameterFilterResonance, 10.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 420.0f},
             {kParameterAmpRelease, 50.0f},
             {kParameterDriveType, kDriveLight},
             {kParameterDriveAmount, 35.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 40.0f},
+            {kParameterWidth, 25.0f},
+            {kParameterSlideTime, 90.0f},
+            {kParameterVolume, -7.0f},
         }),
         linePattern({
             {0, 0, 80},
@@ -577,33 +722,40 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {0, 0, 80},
             {0, 0, 0},
             {0, 0, 0},
-            {-2, 0, 60},
+            {-2, 0, 60, kSlide},
             {0, 0, 60},
         }),
     };
     setDelay(programs[18].values, 5);
 
-    // Sixteenths: the key, an octave down, an octave up, the key.
+    // Sixteenths: the key, an octave down, an octave up, the key. The low
+    // note slides to the high one.
     programs[19] = {
         "Octave weave",
         programValues({
             {kParameterOsc1Wave, kWaveTable},
             {kParameterOsc1Table, 2.0f},
             {kParameterOsc1Position, 30.0f},
-            {kParameterOsc2Level, 45.0f},
-            {kParameterFilterCutoff, 500.0f},
-            {kParameterFilterResonance, 20.0f},
-            {kParameterFilterEnv, 34.0f},
-            {kParameterFilterDecay, 120.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterOsc2Level, 0.0f},
+            {kParameterFilterCutoff, 220.0f},
+            {kParameterFilterResonance, 15.0f},
+            {kParameterFilterEnv, 50.0f},
+            {kParameterFilterDecay, 280.0f},
+            {kParameterAmpRelease, 35.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 45.0f},
+            {kParameterSlideTime, 70.0f},
+            {kParameterAccent, 40.0f},
+            {kParameterVolume, -7.0f},
             {lfoParameter(0, kLfoFieldRate), 2.0f},
             {lfoParameter(0, kLfoFieldDest1), kDestinationPosition},
             {lfoParameter(0, kLfoFieldAmount1), 40.0f},
         }),
         linePattern({
             {0, 0, 60},
-            {0, -1, 60},
-            {0, 1, 45},
+            {0, -1, 60, kSlide},
+            {0, 1, 45, kAccent},
             {0, 0, 60},
         }),
     };
@@ -619,22 +771,28 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
             {kParameterOsc2Level, 55.0f},
-            {kParameterFilterCutoff, 280.0f},
-            {kParameterFilterResonance, 48.0f},
-            {kParameterFilterEnv, 50.0f},
-            {kParameterFilterDecay, 140.0f},
+            {kParameterFilterCutoff, 160.0f},
+            {kParameterFilterResonance, 40.0f},
+            {kParameterFilterEnv, 60.0f},
+            {kParameterFilterDecay, 300.0f},
             {kParameterAmpRelease, 35.0f},
             {kParameterDriveType, kDriveHard},
             {kParameterDriveAmount, 25.0f},
+            {kParameterDriveTone, 4500.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterSlideTime, 80.0f},
+            {kParameterAccent, 55.0f},
+            {kParameterVolume, -7.5f},
         }),
         linePattern({
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
-            {1, 0, 55},
+            {1, 0, 55, kSlide | kAccent},
             {0, 0, 55},
-            {3, 1, 55},
+            {3, 1, 55, kAccent},
             {0, 0, 55},
         }),
     };
@@ -651,28 +809,34 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
         programValues({
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
-            {kParameterOsc2Detune, 10.0f},
-            {kParameterOsc2Level, 80.0f},
-            {kParameterFilterCutoff, 380.0f},
-            {kParameterFilterResonance, 18.0f},
-            {kParameterFilterEnv, 42.0f},
-            {kParameterFilterDecay, 130.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterOsc2Detune, 6.0f},
+            {kParameterOsc2Level, 70.0f},
+            {kParameterFilterCutoff, 210.0f},
+            {kParameterFilterResonance, 10.0f},
+            {kParameterFilterEnv, 65.0f},
+            {kParameterFilterDecay, 320.0f},
+            {kParameterFilterSustain, 5.0f},
+            {kParameterAmpRelease, 35.0f},
             {kParameterDriveType, kDriveSoft},
             {kParameterDriveAmount, 30.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterAccent, 50.0f},
+            {kParameterVolume, -7.0f},
         }),
         linePattern({
             {-2, 0, 60},
             {0, -1, 60},
-            {0, 0, 60},
-            {2, 0, 60},
+            {0, 0, 60, kAccent},
+            {2, 0, 60, kAccent},
             {-2, 0, 60},
             {0, -1, 60},
-            {0, 0, 60},
-            {0, 0, 60},
+            {0, 0, 60, kAccent},
+            {0, 0, 60, kAccent},
         }),
     };
-    setDelay(programs[21].values, 5);
 
     // Three sixteenths after each beat, with a minor third down in the
     // first beat of each half bar.
@@ -682,24 +846,30 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc1Wave, kWaveTable},
             {kParameterOsc1Table, 8.0f},
             {kParameterOsc1Position, 40.0f},
-            {kParameterOsc2Level, 60.0f},
-            {kParameterFilterCutoff, 450.0f},
-            {kParameterFilterResonance, 20.0f},
-            {kParameterFilterEnv, 40.0f},
-            {kParameterFilterDecay, 140.0f},
-            {kParameterAmpRelease, 35.0f},
+            {kParameterOsc2Level, 0.0f},
+            {kParameterFilterCutoff, 200.0f},
+            {kParameterFilterResonance, 15.0f},
+            {kParameterFilterEnv, 55.0f},
+            {kParameterFilterDecay, 320.0f},
+            {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveLight},
             {kParameterDriveAmount, 30.0f},
+            {kParameterDriveTone, 5000.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 35.0f},
+            {kParameterWidth, 30.0f},
+            {kParameterAccent, 50.0f},
+            {kParameterVolume, -4.0f},
         }),
         linePattern({
             {0, 0, 0},
             {0, 0, 70},
-            {-3, 0, 70},
-            {0, 0, 70},
+            {-3, 0, 70, kAccent},
+            {0, 0, 70, kAccent},
             {0, 0, 0},
             {0, 0, 70},
-            {0, 0, 70},
-            {0, 0, 70},
+            {0, 0, 70, kAccent},
+            {0, 0, 70, kAccent},
         }),
     };
 
@@ -714,11 +884,15 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc2Wave, kWaveSaw},
             {kParameterOsc2Tune, 0.0f},
             {kParameterOsc2Level, 65.0f},
-            {kParameterFilterCutoff, 340.0f},
-            {kParameterFilterResonance, 30.0f},
-            {kParameterFilterEnv, 45.0f},
-            {kParameterFilterDecay, 120.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterFilterCutoff, 150.0f},
+            {kParameterFilterResonance, 25.0f},
+            {kParameterFilterEnv, 62.0f},
+            {kParameterFilterDecay, 280.0f},
+            {kParameterAmpRelease, 35.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterAccent, 60.0f},
+            {kParameterVolume, -9.0f},
         }),
         linePattern({
             {0, 0, 55},
@@ -726,13 +900,13 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
-            {5, 0, 80},
+            {5, 0, 80, kAccent},
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
-            {5, 1, 80},
+            {5, 1, 80, kAccent},
             {0, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
@@ -746,29 +920,36 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     programs[24] = {
         "Low and high",
         programValues({
-            {kParameterOsc2Level, 50.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 12.0f},
+            {kParameterOsc2Level, 25.0f},
             {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 600.0f},
-            {kParameterFilterResonance, 16.0f},
-            {kParameterFilterEnv, 34.0f},
-            {kParameterFilterDecay, 150.0f},
+            {kParameterFilterCutoff, 260.0f},
+            {kParameterFilterResonance, 12.0f},
+            {kParameterFilterEnv, 50.0f},
+            {kParameterFilterDecay, 330.0f},
             {kParameterAmpRelease, 40.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 40.0f},
+            {kParameterAccent, 35.0f},
+            {kParameterVolume, -11.5f},
         }),
         linePattern({
             {0, -1, 70},
-            {7, 0, 70},
+            {7, 0, 70, kAccent},
             {0, -1, 70},
-            {4, 0, 70},
+            {4, 0, 70, kAccent},
             {0, -1, 70},
-            {7, 0, 70},
+            {7, 0, 70, kAccent},
             {0, -1, 70},
-            {2, 0, 70},
+            {2, 0, 70, kAccent},
         }),
     };
     setDelay(programs[24].values, 1);
 
-    // Five sixteenths: the key two times, a minor seventh, a minor third,
-    // the key. Five steps: the pattern moves against the bar.
+    // Five sixteenths: the key two times, a minor seventh that slides to a
+    // minor third, the key. Five steps: the pattern moves against the bar.
     programs[25] = {
         "Five roll",
         programValues({
@@ -776,19 +957,25 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
             {kParameterOsc1Wave, kWaveTable},
             {kParameterOsc1Table, 13.0f},
             {kParameterOsc1Position, 25.0f},
-            {kParameterOsc2Wave, kWaveTriangle},
-            {kParameterOsc2Tune, -12.0f},
-            {kParameterOsc2Level, 50.0f},
-            {kParameterFilterCutoff, 700.0f},
-            {kParameterFilterResonance, 22.0f},
-            {kParameterFilterEnv, 30.0f},
-            {kParameterFilterDecay, 110.0f},
-            {kParameterAmpRelease, 30.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 30.0f},
+            {kParameterFilterCutoff, 300.0f},
+            {kParameterFilterResonance, 18.0f},
+            {kParameterFilterEnv, 45.0f},
+            {kParameterFilterDecay, 260.0f},
+            {kParameterAmpRelease, 35.0f},
+            {kParameterSubOctave, 0.0f},
+            {kParameterSubLevel, 30.0f},
+            {kParameterWidth, 40.0f},
+            {kParameterSlideTime, 80.0f},
+            {kParameterAccent, 45.0f},
+            {kParameterVolume, -8.5f},
         }),
         linePattern({
             {0, 0, 55},
             {0, 0, 55},
-            {10, 0, 100},
+            {10, 0, 55, kSlide | kAccent},
             {3, 0, 55},
             {0, 0, 55},
             {0, 0, 55},
@@ -807,33 +994,37 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     setDelay(programs[25].values, 2);
 
     // A line of one bar in a minor key, with a minor sixth at the top.
+    // Four notes slide.
     programs[26] = {
         "Minor acid",
         programValues({
-            {kParameterFilterCutoff, 220.0f},
-            {kParameterFilterResonance, 65.0f},
+            {kParameterFilterCutoff, 180.0f},
+            {kParameterFilterResonance, 68.0f},
             {kParameterFilterEnv, 58.0f},
-            {kParameterFilterDecay, 150.0f},
+            {kParameterFilterDecay, 330.0f},
             {kParameterAmpRelease, 40.0f},
             {kParameterDriveType, kDriveHard},
-            {kParameterDriveAmount, 30.0f},
+            {kParameterDriveAmount, 35.0f},
+            {kParameterDriveTone, 6000.0f},
+            {kParameterAccent, 70.0f},
+            {kParameterVolume, -4.5f},
         }),
         linePattern({
             {0, 0, 50},
             {3, -1, 50},
-            {5, 0, 100},
+            {5, 0, 50, kSlide},
             {0, 0, 50},
             {3, 0, 50},
-            {7, 0, 100},
+            {7, 0, 50, kSlide | kAccent},
             {0, 0, 50},
             {3, 0, 50},
             {5, 0, 50},
             {3, 0, 50},
             {5, 0, 50},
-            {8, 0, 50},
-            {3, 0, 100},
+            {8, 0, 50, kAccent},
+            {3, 0, 50, kSlide},
             {0, 0, 50},
-            {7, 0, 100},
+            {7, 0, 50, kSlide | kAccent},
             {3, 0, 50},
         }),
     };

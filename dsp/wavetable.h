@@ -121,6 +121,18 @@ public:
         return low + (high - low) * blend;
     }
 
+    // The phase of the first harmonic of the frame at `position`, from 0
+    // to 1: the harmonic is sin(2 pi (t + phase)).
+    double firstHarmonicPhase(const int number,
+                              const double position) const noexcept {
+        const int table = std::clamp(number, 0, kTableCount - 1);
+        const int frames = tableFrames(table);
+        const int index = static_cast<int>(
+            std::lround(std::clamp(position, 0.0, 1.0) * (frames - 1)));
+        return lean_[static_cast<std::size_t>(
+            first_[static_cast<std::size_t>(table)] + index)];
+    }
+
 private:
     using Complex = std::complex<double>;
     // The size of the cycle that a formula in the time domain is sampled at.
@@ -139,6 +151,7 @@ private:
             frames += tableFrames(table);
         }
         data_.assign(stride_ * static_cast<std::size_t>(frames), 0.0f);
+        lean_.assign(static_cast<std::size_t>(frames), 0.0);
 
         // sine[n] and cosine[n] are the levels of harmonic n.
         std::vector<double> sine(kMaxHarmonics + 1);
@@ -320,6 +333,9 @@ private:
                 for (const Complex& value : work)
                     peak = std::max(peak, std::abs(value.real()));
                 norm = peak > 1.0e-9 ? size / peak : 0.0;
+                lean_[static_cast<std::size_t>(
+                    first_[static_cast<std::size_t>(table)] + index)] =
+                    std::atan2(cosine[1], sine[1]) / kTwoPi;
             }
             const double gain = norm / size;
             float* const out = const_cast<float*>(frame(table, index, level));
@@ -363,6 +379,8 @@ private:
     std::array<std::size_t, kLevels> offsets_{};
     // The first frame of each table in data_.
     std::array<int, kTableCount> first_{};
+    // The phase of the first harmonic of each frame.
+    std::vector<double> lean_;
     std::size_t stride_ = 0;
 };
 

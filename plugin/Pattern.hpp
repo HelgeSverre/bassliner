@@ -20,10 +20,22 @@ struct Step {
     int offset = 0;          // semitones from the held key
     int octave = 0;
     int gate = kGateDefault; // percent of the step
+    // The note lasts to the next step, and a note there starts with no new
+    // attack: the pitch goes to it in the Slide time.
+    bool slide = false;
+    bool accent = false;     // the note is louder and brighter
+
+    constexpr Step() noexcept = default;
+    constexpr Step(const bool on_, const int offset_, const int octave_,
+                   const int gate_, const bool slide_ = false,
+                   const bool accent_ = false) noexcept
+        : on(on_), offset(offset_), octave(octave_), gate(gate_),
+          slide(slide_), accent(accent_) {}
 
     constexpr bool operator==(const Step& other) const noexcept {
         return on == other.on && offset == other.offset &&
-               octave == other.octave && gate == other.gate;
+               octave == other.octave && gate == other.gate &&
+               slide == other.slide && accent == other.accent;
     }
 };
 
@@ -37,6 +49,8 @@ constexpr Step limitStep(const Step& step) noexcept {
         limitInt(step.offset, -kOffsetRange, kOffsetRange),
         limitInt(step.octave, -kOctaveRange, kOctaveRange),
         limitInt(step.gate, kGateMinimum, 100),
+        step.slide,
+        step.accent,
     };
 }
 
@@ -59,7 +73,8 @@ constexpr std::uint32_t packStep(const Step& step) noexcept {
     return (s.on ? 1u : 0u) |
            static_cast<std::uint32_t>(s.offset + kOffsetRange) << 1 |
            static_cast<std::uint32_t>(s.octave + kOctaveRange) << 6 |
-           static_cast<std::uint32_t>(s.gate) << 9;
+           static_cast<std::uint32_t>(s.gate) << 9 |
+           (s.slide ? 1u : 0u) << 16 | (s.accent ? 1u : 0u) << 17;
 }
 
 constexpr Step unpackStep(const std::uint32_t packed) noexcept {
@@ -68,16 +83,21 @@ constexpr Step unpackStep(const std::uint32_t packed) noexcept {
         static_cast<int>(packed >> 1 & 31u) - kOffsetRange,
         static_cast<int>(packed >> 6 & 7u) - kOctaveRange,
         static_cast<int>(packed >> 9 & 127u),
+        (packed >> 16 & 1u) != 0,
+        (packed >> 17 & 1u) != 0,
     });
 }
 
 // The number of characters of a pattern as text, without the end.
-inline constexpr std::size_t kPatternTextLength = kStepCount * 7;
+inline constexpr std::size_t kPatternStepLength = 8;
+inline constexpr std::size_t kPatternTextLength = kStepCount * kPatternStepLength;
+// The length of the text of version 0.1.0, which has no slide and no accent.
+inline constexpr std::size_t kPatternOldStepLength = 7;
 
 // Write the pattern as text. For each step: `0` for a rest or `1` for a
 // note, the offset plus 12 as two digits, the octave plus 2 as one digit,
-// and the gate in percent as three digits. `size` must be at least
-// kPatternTextLength + 1.
+// the gate in percent as three digits, and one digit for slide (1) plus
+// accent (2). `size` must be at least kPatternTextLength + 1.
 inline bool formatPattern(const Pattern& pattern, char* const text,
                           const std::size_t size) noexcept {
     if (text == nullptr || size < kPatternTextLength + 1)
@@ -96,25 +116,37 @@ inline bool formatPattern(const Pattern& pattern, char* const text,
         *out++ = digit(step.gate / 100);
         *out++ = digit(step.gate / 10);
         *out++ = digit(step.gate);
+        *out++ = digit((step.slide ? 1 : 0) + (step.accent ? 2 : 0));
     }
     *out = 0;
     return true;
 }
 
 // Read the text form. Returns false, and leaves `pattern` as it is, for a
-// text that is not a pattern.
+// text that is not a pattern. A text of version 0.1.0 has seven digits for
+// each step.
 inline bool parsePattern(const char* const text, Pattern& pattern) noexcept {
     if (text == nullptr)
+        return false;
+    std::size_t length = 0;
+    while (length <= kPatternTextLength && text[length] != 0)
+        ++length;
+    const std::size_t width = length == kStepCount * kPatternOldStepLength
+                                  ? kPatternOldStepLength
+                                  : kPatternStepLength;
+    if (length != kStepCount * width)
         return false;
     Pattern result;
     const char* in = text;
     for (Step& step : result.steps) {
-        int digits[7]{};
-        for (int& value : digits) {
+        int digits[kPatternStepLength]{};
+        for (std::size_t i = 0; i < width; ++i) {
             if (*in < '0' || *in > '9')
                 return false;
-            value = *in++ - '0';
+            digits[i] = *in++ - '0';
         }
+        if (digits[7] > 3)
+            return false;
         const int offset = digits[1] * 10 + digits[2] - kOffsetRange;
         const int octave = digits[3] - kOctaveRange;
         const int gate = digits[4] * 100 + digits[5] * 10 + digits[6];
@@ -122,7 +154,14 @@ inline bool parsePattern(const char* const text, Pattern& pattern) noexcept {
             octave < -kOctaveRange || octave > kOctaveRange ||
             gate < kGateMinimum || gate > 100)
             return false;
-        step = {digits[0] == 1, offset, octave, gate};
+        step = {
+            digits[0] == 1,
+            offset,
+            octave,
+            gate,
+            (digits[7] & 1) != 0,
+            (digits[7] & 2) != 0,
+        };
     }
     if (*in != 0)
         return false;

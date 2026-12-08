@@ -13,13 +13,14 @@ int main() {
     CHECK(pattern.steps[0].gate == 50);
     pattern.steps[0] = {false, -12, -2, 5};
     pattern.steps[1] = {true, 12, 2, 100};
-    pattern.steps[15] = {true, 7, 0, 85};
+    pattern.steps[15] = {true, 7, 0, 85, true, true};
+    pattern.steps[2].slide = true;
 
     char text[kPatternTextLength + 1]{};
     CHECK(formatPattern(pattern, text, sizeof(text)));
     CHECK(std::strlen(text) == kPatternTextLength);
-    CHECK(std::strncmp(text, "0000005" "1244100" "1122050", 21) == 0);
-    CHECK(std::strcmp(text + 15 * 7, "1192085") == 0);
+    CHECK(std::strncmp(text, "00000050" "12441000" "11220501", 24) == 0);
+    CHECK(std::strcmp(text + 15 * 8, "11920853") == 0);
     Pattern read;
     CHECK(parsePattern(text, read));
     CHECK(read == pattern);
@@ -31,7 +32,16 @@ int main() {
     Pattern kept = pattern;
     CHECK(!parsePattern(nullptr, kept));
     CHECK(!parsePattern("", kept));
-    CHECK(!parsePattern("1122050", kept));
+    CHECK(!parsePattern("11220500", kept));
+
+    // A text of version 0.1.0: seven digits for each step.
+    char old[kStepCount * kPatternOldStepLength + 1]{};
+    for (int i = 0; i < kStepCount; ++i)
+        std::memcpy(old + i * 7, i == 1 ? "0192085" : "1122050", 7);
+    Pattern before;
+    CHECK(parsePattern(old, before));
+    CHECK(before.steps[1] == (Step{false, 7, 0, 85}));
+    CHECK(before.steps[0] == Step{});
     char bad[kPatternTextLength + 2]{};
     std::memcpy(bad, text, kPatternTextLength);
     bad[0] = '2';
@@ -50,6 +60,11 @@ int main() {
     CHECK(!parsePattern(bad, kept));
     bad[6] = '5';
     CHECK(parsePattern(bad, kept));
+    bad[7] = '4'; // more than slide and accent
+    CHECK(!parsePattern(bad, kept));
+    bad[7] = '3';
+    CHECK(parsePattern(bad, kept));
+    CHECK(kept.steps[0].slide && kept.steps[0].accent);
     bad[kPatternTextLength] = '1';
     CHECK(!parsePattern(bad, kept));
     bad[kPatternTextLength] = 0;

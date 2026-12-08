@@ -60,7 +60,8 @@ int main() {
     CHECK(kPrograms[6].values[kParameterOsc1Table] == 11.0f);
     CHECK(kPrograms[8].pattern.steps[2].octave == 1);
     CHECK(kPrograms[11].pattern.steps[3].offset == 10);
-    CHECK(kPrograms[11].pattern.steps[5].gate == 100);
+    CHECK(kPrograms[11].pattern.steps[5].slide);
+    CHECK(kPrograms[2].pattern.steps[2].accent && !kPrograms[2].pattern.steps[1].accent);
     CHECK(kPrograms[13].pattern.steps[7].octave == 2);
     CHECK(!kPrograms[13].pattern.steps[15].on);
     CHECK(!kPrograms[14].pattern.steps[7].on);
@@ -97,7 +98,7 @@ int main() {
             CHECK(clampParameter(parameter, values[parameter]) ==
                   values[parameter]);
     }
-    CHECK(delayPresetIndex(kPrograms[2].values) == 5);
+    CHECK(delayPresetIndex(kPrograms[2].values) == 0);
     CHECK(delayPresetIndex(kPrograms[5].values) == 1);
     ParameterValues custom = kPrograms[5].values;
     custom[kParameterDelayFeedback] = 60.0f;

@@ -17,15 +17,19 @@ Editor design: <https://claude.ai/artifact/JNUfay5on1C5XQpjb7PsAj>
 ## What it does
 
 - **A step sequencer with 16 steps.** Each step has an offset in semitones,
-  an octave and a gate length, or it is a rest.
+  an octave, a gate length, a slide and an accent, or it is a rest.
 - **Two oscillators.** Saw, square and triangle. Oscillator 1 also plays a
   wavetable, and its position in the table is a control that a host or an LFO
   can move.
+- **A sub oscillator** that goes around the filter and the drive.
 - **A filter with four types**, with an envelope and key follow.
-- **Two envelopes**, one for the level and one for the filter.
+- **Three envelopes**: one for the level, one for the filter, and a short
+  one for the pitch at the start of a note.
 - **A drive stage with seven processes**, after the manner of the Access
   Virus: three waveshapers, a hard clipper, a rectifier, a bit reducer and a
   rate reducer.
+- **Width** for the part of the sound above the bass. The sum of the two
+  channels does not change.
 - **A ping-pong delay** in time with the host, with presets for bass sounds.
 - **Three LFOs** in time with the host. Each has two destinations. You drag
   an LFO to a knob to connect it.
@@ -48,19 +52,22 @@ builds on macOS, Linux and Windows with the same setup as
 ## Signal path
 
 ```
-MIDI note --> sequencer --> pitch and gate
+MIDI note --> sequencer --> pitch, gate, slide and accent
                                |
         Osc 1 --+              v
-                +--> Filter --> Amp --> Drive --> Delay --> Volume --> out
-        Osc 2 --+       ^        ^
-                        |        |
-                  Filter env   Amp env
+                +--> Filter --> Amp --> Drive --> Tone --+--> Width --> Delay --> Volume --> out
+        Osc 2 --+       ^        ^                       |
+                        |        |                       |
+                  Filter env   Amp env                   |
+                                 |                       |
+        Sub ------------------> Amp ---------------------+
 
+Pitch env --> Osc 1 and Osc 2
 LFO 1, LFO 2, LFO 3 --> two destinations each
 ```
 
 There is one voice. The oscillators, the filter, the amplifier and the drive
-are mono. The delay makes the signal stereo.
+are mono. Width and the delay make the signal stereo.
 
 ## The sequencer
 
@@ -75,9 +82,24 @@ pattern.
 | **Offset** | -12 to +12 semitones | The pitch of the step, from the held key. |
 | **Octave** | -2 to +2 | Moves the step by whole octaves. |
 | **Gate** | 5 % to 100 % | How much of the step the note lasts. At 100 % the note lasts until the next step starts. |
+| **Slide** | On, Off | The note lasts until the next step, and the next note does not start again: the pitch glides to it. |
+| **Accent** | On, Off | The step is louder and brighter. |
 
-Every step that is not a rest starts both envelopes again. There is no
-accent and no slide.
+A step that is not a rest starts the envelopes again, unless the step before
+it has Slide.
+
+**Slide.** A step with Slide ignores its gate and holds its note to the end
+of the step. If the next step is a note, the envelopes and the phase of the
+oscillators go on, and the pitch moves to the new note on an exponential
+curve. **Slide Time** is the time to 0.1 % of the way. The default of
+150 ms is the slide of the TB-303 (a time constant of 22 ms). If the next
+step is a rest, the note ends there. A slide from the last step goes to the
+first step.
+**Accent.** At the parameter **Accent** = 100 %, a step with Accent is 9 dB
+louder and its filter envelope opens the cutoff 1.5 octaves more. At 0 % an
+accent does nothing. A pattern where the note after the kick has no accent
+and the next notes have one gives the soft-loud-loud line of a rolling
+bass.
 
 The pattern is part of the plugin state. It is not a set of parameters, so a
 host cannot automate one step. A preset holds a pattern.
@@ -111,7 +133,7 @@ feel.
 
 ## The oscillators
 
-Both oscillators start at phase 0 when a step starts. Every note of a pattern
+All oscillators start at phase 0 when a note starts. Every note of a pattern
 then has the same attack.
 
 | | Osc 1 | Osc 2 |
@@ -145,27 +167,27 @@ high notes, so a table does not alias.
 | No. | Table | Frame 0 | Frame 63 | How it is made |
 | --- | --- | --- | --- | --- |
 | 0 | Classic | Triangle | Narrow pulse | Triangle, then saw, then square, then a pulse of 5 %. |
-| 1 | Harmonics | Sine | Bright saw | A saw with harmonics 1 to N. N goes from 1 to 64. |
-| 2 | Resonant | Dull saw | Saw with a high peak | A saw with one peak in its spectrum. The peak goes from harmonic 2 to harmonic 40. |
-| 3 | Vowel A | "oo" | "ee" | A saw with two formant peaks. The peaks go through the vowels U, O, A, E, I. |
-| 4 | Vowel B | "ah" | "ah", an octave up | A saw with three formant peaks that go up together. |
-| 5 | Sync | Saw | Saw at 8 times the pitch, in a window | A second saw that starts again with each cycle. Its pitch goes from 1 to 8 times the note. |
-| 6 | Fold | Sine | Sine, folded 8 times | A sine through a wave folder. The gain goes from 1 to 8. |
-| 7 | FM | Sine | Sine with many side bands | A sine with its phase moved by a sine at twice the pitch. The depth goes from 0 to 8. |
+| 1 | Harmonics | A note on the second eighth of each beat | Two saws and a sine sub. The filter starts open and closes in the note. A short pitch envelope. |
+| 2 | Resonant | Three sixteenths after each beat, the first one soft | Two saws, sub, Light drive, Width. |
+| 3 | Vowel A | Triplets, with a rest on the beat, the second one with an accent | Square and saw, sub, Hard drive. |
+| 4 | Vowel B | Two sixteenths before each beat, the second one short | Saw, sub, Hard drive, a short pitch envelope. |
+| 5 | Sync | Sixteenths that jump an octave; the low note slides up | Two saws an octave apart, sub, Trance 3/16 delay. |
+| 6 | Fold | Three sixteenths after each beat | Throaty table and a saw, sub, Hard drive, Width. LFO 1 goes through the table in each step, LFO 2 moves Cutoff. |
+| 7 | FM | A note on the second eighth of each beat | A sine sub with a saw that only the attack lets through, and a pitch envelope of an octave. |
 
 Tables 0 to 7 have 64 frames. A table of the Virus has its own number of
 frames, and Position goes from its first frame to its last one:
 
 | No. | Table | Frames | No. | Table | Frames |
 | --- | --- | --- | --- | --- | --- |
-| 8 | Finger Bass | 6 | 16 | Pling Saw | 8 |
-| 9 | Robot Wars | 8 | 17 | Bump Sweep | 8 |
-| 10 | Sawsalito | 5 | 18 | Formantera | 12 |
-| 11 | Throaty | 7 | 19 | Voxonix | 11 |
-| 12 | Evil | 33 | 20 | Potassium | 18 |
-| 13 | FM Grit | 10 | 21 | Friction | 11 |
-| 14 | Eat Pulse | 15 | 22 | Bad Signs | 6 |
-| 15 | Roughage | 64 | 23 | Domina7rix | 7 |
+| 8 | Finger Bass | Three sixteenths after each beat, two of them an octave up | Two saws, sub, Light drive, Width. |
+| 9 | Robot Wars | Two offbeat notes, then three sixteenths that go up an octave | Saw and square, sub, Offbeat 1/4 delay. |
+| 10 | Sawsalito | Two offbeat notes, two sixteenths and a rest | Narrow square, Low-pass 12 dB, sub, Soft drive. |
+| 11 | Throaty | Sixteenths with a low octave, a minor seventh and a fifth; two slides | Saw, high resonance, Hard drive, strong accents, Trance 3/16 delay. |
+| 12 | Evil | A minor chord that goes up into the next octave | Two saws an octave apart, Low-pass 12 dB, sub, Width, Trance 3/16 delay. |
+| 13 | FM Grit | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Width, Wide 1/8 delay. |
+| 14 | Eat Pulse | Two low notes that slide up to the key, with a rest at the end of each half bar | Square and saw, sub, Hard drive. |
+| 15 | Roughage | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, sub, Digital drive, Width, Triplet delay. |
 
 `tools/virus_tables.py` writes `dsp/virus_tables.h` from a file with the
 harmonics of the Virus tables. Roughage has 85 waves in the Virus and 64
@@ -197,6 +219,36 @@ does not make the filter unstable.
 | **Env** | -100 % to +100 % | How far the filter envelope moves the cutoff. 100 % is 6 octaves. A negative value moves it down. |
 | **Key** | 0 % to 100 % | Key follow. At 100 % the cutoff moves one octave for each octave of the note. |
 
+### The sub oscillator
+
+The sub oscillator plays the note of the step 0, 1 or 2 octaves down, as a
+sine, a triangle or a square. It follows the amp envelope and then joins the
+signal after Tone. The filter, the drive and the LFOs on the cutoff do not
+change it, so the low end has the same level on every step. Width and the
+delay do not take it either: the sub is the same in both channels. Osc 1
+Tune, the pitch envelope and the LFOs on the pitch do not move it.
+
+The sub oscillator starts each note at the phase of the first harmonic of
+Osc 1. For Table that is the phase of the frame at Position. So the two add
+at the octave of the note and do not cancel.
+
+| Control | Range | What it does |
+| --- | --- | --- |
+| **Wave** | Sine, Triangle, Square | Sine has no harmonics. Triangle and Square are heard on small speakers. |
+| **Octave** | 0, -1, -2 | Octaves below the note. |
+| **Level** | 0 % to 100 % | At 0 % the sub oscillator is off. |
+
+### The pitch envelope
+
+The pitch envelope moves Osc 1 and Osc 2 at the start of a note and falls to
+0 on an exponential curve. It gives a note a click or a thump. A slide does
+not start it.
+
+| Control | Range | What it does |
+| --- | --- | --- |
+| **Amount** | -24 to +24 semitones | Where the pitch starts, from the note. |
+| **Decay** | 1 ms to 1 s | The time to 0.1 % of the way. |
+
 ## The envelopes
 
 The amp envelope sets the level. The filter envelope moves the cutoff. Both
@@ -218,7 +270,9 @@ start with a click.
 
 Drive comes after the amplifier, so a loud part of a note gets more
 distortion than its tail. **Amount** sets how strong the process is. **Mix**
-sets the share of the processed signal.
+sets the share of the processed signal. **Tone** is a low-pass filter of
+12 dB per octave after the drive, from 200 Hz to 20 kHz. It takes away the
+hard top that a drive process adds. At 20 kHz it is off.
 
 The processes follow the Distortion of the Access Virus, as documented in
 [Pathogen FX](https://github.com/HelgeSverre/pathogen-fx). Bassliner uses the
@@ -249,6 +303,15 @@ How Amount works for each process, with Amount as a number `a` from 0 to 1:
 At Amount 0, Light, Soft, Hard and Digital change the signal very little.
 Rectify at 0 already doubles the positive half; that is how the Virus does
 it, and it is the reason to use Rectify at a low Amount.
+
+## Width
+
+Width makes the sound above 200 Hz wide. The plugin takes that part of the
+signal, sends it through two short delays whose times move slowly, and uses
+the difference of the two as the side signal: it is added to the left
+channel and taken from the right. The sum of the channels is the same as at
+Width 0, so the sound does not change in mono, and the bass below 200 Hz
+and the sub oscillator stay in the centre.
 
 ## The delay
 
@@ -377,25 +440,27 @@ A preset sets every parameter and the pattern. The presets:
 | 13 | Wide arp | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Wide 1/8 delay. |
 | 14 | Low drop | Two low notes, then the key, with a rest at the end of each half bar | Square with a triangle an octave down, Hard drive. |
 | 15 | Top hop | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, Digital drive, Triplet delay. |
-| 16 | Ramp roll | Sixteenths that get longer through each beat | Two saws, long filter decay, Soft drive. |
-| 17 | Dotted push | A note on every third sixteenth, then two short notes an octave up; 12 steps | Square and saw, Wide 1/8 delay. |
-| 18 | Three three two | Three, three and two sixteenths, two times | Saw and square, Low-pass 12 dB, Light drive, Midbass slap delay. |
-| 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key | Resonant table, LFO 1 on Position, Trance 3/16 delay. |
-| 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, Hard drive, Offbeat 1/4 delay. |
-| 21 | Rolling line | Sixteenths around the key: a tone down, an octave down, the key, a tone up | Two saws, Soft drive, Midbass slap delay. |
-| 22 | Third drop | Three sixteenths after each beat, with a minor third down | Finger Bass table and square, Light drive. |
-| 23 | Fourth hit | Sixteenths with a fourth on step 6 and a high fourth on step 12; 12 steps | Square and saw, Trance 3/16 delay. |
-| 24 | Low and high | The key an octave down on every other sixteenth, and a line above it | Saw and square, Low-pass 12 dB, Trance 3/16 delay. |
-| 25 | Five roll | The key, a minor seventh and a minor third; 5 steps | FM Grit table with a triangle an octave down, Wide 1/8 delay. |
-| 26 | Minor acid | A line of one bar in a minor key | Saw, high resonance, Hard drive, Offbeat 1/4 delay. |
+| 16 | Ramp roll | Sixteenths that get longer and louder through each beat | Two saws, sub, Soft drive. |
+| 17 | Dotted push | A note on every third sixteenth, then two short notes an octave up; 12 steps | Square and saw, sub, Wide 1/8 delay. |
+| 18 | Three three two | Three, three and two sixteenths, two times; the last note has a slide into it | Two saws, Low-pass 12 dB, sub, Light drive, Midbass slap delay. |
+| 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key; the low note slides up | Resonant table, sub, LFO 1 on Position, Width, Trance 3/16 delay. |
+| 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, sub, Hard drive, Offbeat 1/4 delay. |
+| 21 | Rolling line | Sixteenths around the key: a tone down, an octave down, the key, a tone up | Two saws, sub, Soft drive, Width. |
+| 22 | Third drop | Three sixteenths after each beat, with a minor third down | Finger Bass table, sub, Light drive, Width. |
+| 23 | Fourth hit | Sixteenths with a fourth on step 6 and a high fourth on step 12; 12 steps | Square and saw, sub, Trance 3/16 delay. |
+| 24 | Low and high | The key an octave down on every other sixteenth, and a line above it | Two saws an octave apart, Low-pass 12 dB, sub, Width, Trance 3/16 delay. |
+| 25 | Five roll | The key, a minor seventh that slides to a minor third; 5 steps | FM Grit table and a saw, sub, Width, Wide 1/8 delay. |
+| 26 | Minor acid | A line of one bar in a minor key; four slides | Saw, high resonance, Hard drive, strong accents, Offbeat 1/4 delay. |
+
+The presets are made for keys from E1 to A1 (41 to 55 Hz). In the presets
+the sub oscillator is at the octave of the note: it is the first harmonic
+of the bass. All presets have about the same loudness.
 
 Presets 8 to 15 have patterns after the Trance bank of HY-SeqCollection2
-by HY-Plugins, with changes. That bank has slides; Bassliner has none, so a
-step with a slide there has a gate of 100 % here.
+by HY-Plugins, with changes.
 
 Presets 16 to 20 have patterns after the factory bank of HY-SEQ32 by
-HY-Plugins, with changes. Ramp roll has a rise of the gate where that bank
-has a rise of the velocity.
+HY-Plugins, with changes. A rise of the velocity there is an accent here.
 
 Presets 21 to 26 have patterns after the Aequor Sound basses and the Acid
 bank of HY-SeqCollection2, with changes. The notes are moved so that the
@@ -473,6 +538,15 @@ symbol is the name in LV2.
 | 60 | LFO 3 Amount 1 | `lfo3_amount1` | -100 to +100 % | 0 | Yes |
 | 61 | LFO 3 Destination 2 | `lfo3_dest2` | 0 to 10 | 0 = None | No |
 | 62 | LFO 3 Amount 2 | `lfo3_amount2` | -100 to +100 % | 0 | Yes |
+| 63 | Sub Wave | `sub_wave` | 0 = Sine, 1 = Triangle, 2 = Square | 0 = Sine | Yes |
+| 64 | Sub Octave | `sub_octave` | 0 = 0, 1 = -1, 2 = -2 octaves | 1 = -1 | Yes |
+| 65 | Sub Level | `sub_level` | 0 to 100 % | 0 | Yes |
+| 66 | Pitch Env Amount | `pitch_env_amount` | -24 to +24 st | 0 | Yes |
+| 67 | Pitch Env Decay | `pitch_env_decay` | 1 to 1000 ms, logarithmic | 40 | Yes |
+| 68 | Drive Tone | `drive_tone` | 200 to 20000 Hz, logarithmic | 20000 | Yes |
+| 69 | Width | `width` | 0 to 100 % | 0 | Yes |
+| 70 | Slide Time | `slide_time` | 5 to 1000 ms, logarithmic | 150 | Yes |
+| 71 | Accent | `accent` | 0 to 100 % | 50 | Yes |
 
 The defaults are the Init preset.
 
@@ -483,7 +557,7 @@ The state holds what is not a parameter.
 | Key | Content |
 | --- | --- |
 | `ui_scale` | The editor size in percent: 100, 150 or 200. |
-| `pattern` | The 16 steps as text. For each step: `0` for a rest or `1` for a note, the offset plus 12 as two digits, the octave plus 2 as one digit, and the gate in percent as three digits. |
+| `pattern` | The 16 steps as text. For each step: `0` for a rest or `1` for a note, the offset plus 12 as two digits, the octave plus 2 as one digit, the gate in percent as three digits, and one digit for the marks: 1 for Slide plus 2 for Accent. Text without the last digit, as version 0.1.0 wrote it, also loads. |
 
 ## MIDI
 
@@ -540,6 +614,7 @@ lands on, and which destination it gets.
 | Put a note on a step | Click a row in the tall cell of the step. Drag to set more steps. |
 | Make a step a rest | Click its note, click its number, or click the step with the right button. |
 | Change Semi, Oct or Gate | Drag the cell up or down, or use the wheel. A double click gives the default value. |
+| Set Slide or Accent | Click the cell of the step in the Slide or Accent row. Drag the field next to the name of the row for Slide Time and Accent. |
 | Move the pattern | The two arrows move the steps inside the length of the pattern. Clear makes every step a rest. |
 | Change a knob | Drag up or down, or use the wheel. Shift makes the change finer. A double click gives the default value. |
 | Type a value | Double-click the value below a knob. Enter takes it, Escape leaves it. |
@@ -590,7 +665,6 @@ first configure downloads the pinned DPF revision.
 
 ## Limits
 
-- A step has no tie: a note is at most one step long.
 - The envelopes have no curve control: attack is linear, decay and release
   are exponential.
 - The pitch bend range is 2 semitones.

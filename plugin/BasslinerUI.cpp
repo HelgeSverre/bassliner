@@ -300,6 +300,16 @@ protected:
             setStep(hit.index, step);
             return true;
         }
+        case model::Target::StepSlide:
+        case model::Target::StepAccent: {
+            Step step = stepAt(hit.index);
+            if (hit.target == model::Target::StepSlide)
+                step.slide = !step.slide;
+            else
+                step.accent = !step.accent;
+            setStep(hit.index, step);
+            return true;
+        }
         case model::Target::StepPitch: {
             Step step = stepAt(hit.index);
             // A click on the note removes it. A click on another row puts
@@ -1034,7 +1044,8 @@ private:
     // 1 is shown as a bar at the bottom. `centre`: the bar starts in the
     // middle.
     void drawDragField(const Rect& r, const std::uint32_t index, const bool on,
-                       const bool bar, const bool centre = false) {
+                       const bool bar, const bool centre = false,
+                       const float size = 13.0f) {
         const bool held = drag_.parameter() == static_cast<int>(index);
         drawField(
             r,
@@ -1054,7 +1065,7 @@ private:
         }
         char text[24]{};
         model::formatValue(index, parameters_[index], text, sizeof(text));
-        value(r.centreX(), r.centreY() - (bar ? 0.5f : -0.5f), text, 13.0f,
+        value(r.centreX(), r.centreY() - (bar ? 0.5f : -0.5f), text, size,
               on ? kInk : kMuted);
     }
 
@@ -1132,6 +1143,12 @@ private:
         caption(names, model::kOffsetY + 11.5f, "SEMI");
         caption(names, model::kOctaveY + 11.5f, "OCT");
         caption(names, model::kGateY + 11.5f, "GATE");
+        caption(names, model::kSlideY + 11.5f, "SLIDE");
+        caption(names, model::kAccentY + 11.5f, "ACCENT");
+        drawDragField(model::slideTimeRect(), kParameterSlideTime, true, false,
+                      false, 11.0f);
+        drawDragField(model::accentAmountRect(), kParameterAccent, true, false,
+                      false, 11.0f);
 
         for (int index = 0; index < kStepCount; ++index) {
             const Step& step = stepAt(index);
@@ -1214,6 +1231,28 @@ private:
             std::snprintf(text, sizeof(text), "%d", step.gate);
             value(gate.centreX(), gate.centreY() - 0.5f,
                   step.on ? text : "\xC2\xB7", 11.0f, ink);
+
+            // Slide and accent: a mark in the cell of a step that has it.
+            for (const bool isSlide : {true, false}) {
+                const Rect cell = isSlide ? model::stepSlideRect(index)
+                                          : model::stepAccentRect(index);
+                const bool set = isSlide ? step.slide : step.accent;
+                fillRect(cell, used ? kInset : kLineFaint, 2.0f);
+                if (hover(isSlide ? model::Target::StepSlide
+                                  : model::Target::StepAccent,
+                          index))
+                    outline(cell, kBorderHover);
+                if (set && step.on)
+                    fillRect(
+                        {cell.centreX() - (isSlide ? 12.0f : 4.0f),
+                         cell.centreY() - (isSlide ? 1.5f : 4.0f),
+                         isSlide ? 24.0f : 8.0f, isSlide ? 3.0f : 8.0f},
+                        note ? kAccent : kBorderHover
+                    );
+                else
+                    value(cell.centreX(), cell.centreY() + 0.5f, "\xC2\xB7",
+                          11.0f, kBorderHover);
+            }
 
             if (playing)
                 outline(model::stepColumnRect(index), kInk, 2.0f);

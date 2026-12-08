@@ -77,6 +77,15 @@ enum ParameterId : std::uint32_t {
     kParameterLfo3Amount1,
     kParameterLfo3Dest2,
     kParameterLfo3Amount2,
+    kParameterSubWave,
+    kParameterSubOctave,
+    kParameterSubLevel,
+    kParameterPitchEnvAmount,
+    kParameterPitchEnvDecay,
+    kParameterDriveTone,
+    kParameterWidth,
+    kParameterSlideTime,
+    kParameterAccent,
     kParameterCount
 };
 
@@ -202,6 +211,19 @@ inline constexpr std::array<ParameterSpec, kParameterCount> kParameterSpecs{{
     BASSLINER_LFO_SPECS(1),
     BASSLINER_LFO_SPECS(2),
     BASSLINER_LFO_SPECS(3),
+    {"Sub Wave", "sub_wave", "", 0.0f, 2.0f, 0.0f, true, false, true},
+    {"Sub Octave", "sub_octave", "", 0.0f, 2.0f, 1.0f, true, false, true},
+    {"Sub Level", "sub_level", "%", 0.0f, 100.0f, 0.0f, false, false, true},
+    {"Pitch Env Amount", "pitch_env_amount", "st", -24.0f, 24.0f, 0.0f, false,
+     false, true},
+    {"Pitch Env Decay", "pitch_env_decay", "ms", 1.0f, 1000.0f, 40.0f, false,
+     true, true},
+    {"Drive Tone", "drive_tone", "Hz", 200.0f, 20000.0f, 20000.0f, false, true,
+     true},
+    {"Width", "width", "%", 0.0f, 100.0f, 0.0f, false, false, true},
+    {"Slide Time", "slide_time", "ms", 5.0f, 1000.0f, 150.0f, false, true,
+     true},
+    {"Accent", "accent", "%", 0.0f, 100.0f, 50.0f, false, false, true},
 }};
 
 #undef BASSLINER_LFO_SPECS
@@ -236,6 +258,14 @@ inline constexpr std::array<const char*, 3> kOsc2WaveNames{{
     "Square",
     "Triangle",
 }};
+inline constexpr std::array<const char*, 3> kSubWaveNames{{
+    "Sine",
+    "Triangle",
+    "Square",
+}};
+enum SubWave : int { kSubSine = 0, kSubTriangle, kSubSquare };
+// The value is the number of octaves below the note.
+inline constexpr std::array<const char*, 3> kSubOctaveNames{{"0", "-1", "-2"}};
 inline constexpr std::array<const char*, 4> kFilterTypeNames{{
     "Low-pass 24 dB",
     "Low-pass 12 dB",

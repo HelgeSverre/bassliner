@@ -34,7 +34,7 @@ inline double noteFrequency(const double note) noexcept {
 class Oscillator {
 public:
     // Start the cycle again. Saw and triangle then start at -1.
-    void reset() noexcept { phase_ = 0.0; }
+    void reset(const double phase = 0.0) noexcept { phase_ = phase; }
 
     double phase() const noexcept { return phase_; }
 
@@ -54,7 +54,12 @@ public:
     double next(const int wave, const double increment,
                 const double width) noexcept {
         const double dt = std::clamp(increment, 1.0e-7, 0.5);
-        const double t = advance(dt);
+        return shape(wave, advance(dt), dt, width);
+    }
+
+    // The sample of a wave at the phase `t`.
+    static double shape(const int wave, const double t, const double dt,
+                        const double width) noexcept {
         if (wave == kWaveSaw)
             return 2.0 * t - 1.0 - polyBlep(t, dt);
         if (wave == kWaveTriangle)

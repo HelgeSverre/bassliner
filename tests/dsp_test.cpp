@@ -203,6 +203,152 @@ int main() {
         CHECK(r.out.finite());
     }
 
+    // The sub oscillator does not go through the filter: with the low-pass
+    // at 20 Hz only the sub stays, one octave below the key.
+    {
+        double peaks[2]{};
+        for (int pass = 0; pass < 2; ++pass) {
+            Runner r;
+            r.values[kParameterSeq] = 0.0f;
+            r.values[kParameterOsc1Wave] = bassliner::dsp::kWaveTriangle;
+            r.values[kParameterFilterCutoff] = 20.0f;
+            r.values[kParameterFilterResonance] = 0.0f;
+            r.values[kParameterFilterEnv] = 0.0f;
+            r.values[kParameterFilterKey] = 0.0f;
+            r.values[kParameterSubLevel] = pass == 0 ? 0.0f : 100.0f;
+            r.dsp.noteOn(69);
+            r.run(48000);
+            peaks[pass] = r.out.peak(4800);
+            if (pass == 1)
+                CHECK(std::abs(risingZeros(r.out.left, 0) - 220) <= 2);
+        }
+        CHECK(peaks[0] < 0.02);
+        CHECK_NEAR(peaks[1], 0.5, 0.03);
+    }
+
+    // At the octave of the note the sub oscillator adds to the first
+    // harmonic of Osc 1, for every wave: the low part gets louder.
+    for (const int wave : {0, 1, 2, 3, 4}) {
+        double low[2]{};
+        for (int pass = 0; pass < 2; ++pass) {
+            Runner r;
+            r.values[kParameterSeq] = 0.0f;
+            r.values[kParameterOsc1Wave] = static_cast<float>(std::min(wave, 3));
+            r.values[kParameterOsc1Table] = wave == 4 ? 11.0f : 0.0f;
+            r.values[kParameterOsc1Position] = 40.0f;
+            r.values[kParameterSubOctave] = 0.0f;
+            r.values[kParameterSubLevel] = pass == 0 ? 0.0f : 50.0f;
+            r.dsp.noteOn(33);
+            r.run(24000);
+            // A low-pass at 80 Hz leaves the first harmonic of 55 Hz.
+            double state = 0.0;
+            for (std::size_t i = 0; i < r.out.left.size(); ++i) {
+                state += 0.0104 * (r.out.left[i] - state);
+                if (i >= 4800)
+                    low[pass] += state * state;
+            }
+        }
+        CHECK(low[1] > 1.5 * low[0]);
+    }
+
+    // The pitch envelope starts the note high and comes back to the key.
+    {
+        Runner r;
+        r.values[kParameterSeq] = 0.0f;
+        r.values[kParameterOsc1Wave] = bassliner::dsp::kWaveTriangle;
+        r.values[kParameterPitchEnvAmount] = 12.0f;
+        r.values[kParameterPitchEnvDecay] = 200.0f;
+        r.dsp.noteOn(69);
+        r.run(2400);
+        // 50 ms at 440 Hz is 22 cycles; the envelope adds some.
+        CHECK(risingZeros(r.out.left, 0) >= 30);
+        r.run(48000);
+        r.out = {};
+        r.run(48000);
+        CHECK(std::abs(risingZeros(r.out.left, 0) - 440) <= 1);
+    }
+
+    // Tone takes the high part away from the drive.
+    {
+        double steps[2]{};
+        for (int pass = 0; pass < 2; ++pass) {
+            Runner r;
+            r.values[kParameterSeq] = 0.0f;
+            r.values[kParameterFilterCutoff] = 20000.0f;
+            r.values[kParameterDriveType] = 3.0f;
+            r.values[kParameterDriveTone] = pass == 0 ? 20000.0f : 300.0f;
+            r.dsp.noteOn(45);
+            r.run(24000);
+            for (std::size_t i = 4801; i < r.out.left.size(); ++i)
+                steps[pass] = std::max(
+                    steps[pass],
+                    std::abs(r.out.left[i] - r.out.left[i - 1])
+                );
+        }
+        CHECK(steps[1] < 0.2 * steps[0]);
+    }
+
+    // Width makes the channels different and keeps their sum.
+    {
+        Rendered out[2];
+        for (int pass = 0; pass < 2; ++pass) {
+            Runner r;
+            r.values[kParameterSeq] = 0.0f;
+            r.values[kParameterFilterCutoff] = 8000.0f;
+            r.values[kParameterWidth] = pass == 0 ? 0.0f : 100.0f;
+            r.dsp.noteOn(45);
+            r.run(24000);
+            out[pass] = r.out;
+        }
+        double difference = 0.0;
+        for (std::size_t i = 0; i < out[1].left.size(); ++i) {
+            difference = std::max(
+                difference,
+                std::abs(out[1].left[i] - out[1].right[i])
+            );
+            CHECK_NEAR(
+                0.5 * (out[1].left[i] + out[1].right[i]),
+                out[0].left[i],
+                1e-9
+            );
+        }
+        CHECK(difference > 0.05);
+    }
+
+    // An accent makes the step louder. A slide joins two steps: the level
+    // does not fall between them.
+    {
+        double peaks[2]{};
+        double floors[2]{1.0, 1.0};
+        for (int pass = 0; pass < 2; ++pass) {
+            Runner r;
+            Pattern pattern = emptyPattern();
+            for (int step = 0; step < kStepCount; ++step)
+                pattern.steps[static_cast<std::size_t>(step)] =
+                    Step(true, step % 2 == 0 ? 0 : 7, 0, 50, pass == 1, pass == 1);
+            r.dsp.setPattern(pattern);
+            r.values[kParameterAccent] = 100.0f;
+            r.values[kParameterOsc1Wave] = bassliner::dsp::kWaveSquare;
+            r.values[kParameterFilterCutoff] = 20000.0f;
+            r.transport.playing = true;
+            r.dsp.noteOn(45);
+            r.run(48000);
+            CHECK(r.out.finite());
+            peaks[pass] = r.out.peak(4800);
+            // The highest level in every window of 10 ms.
+            for (std::size_t from = 9600; from + 480 <= r.out.left.size();
+                 from += 480) {
+                double top = 0.0;
+                for (std::size_t i = from; i < from + 480; ++i)
+                    top = std::max(top, std::abs(r.out.left[i]));
+                floors[pass] = std::min(floors[pass], top);
+            }
+        }
+        CHECK(peaks[1] > 1.5 * peaks[0]);
+        CHECK(floors[0] < 0.05);
+        CHECK(floors[1] > 0.3);
+    }
+
     // Every preset, every table and every drive process plays a finite
     // signal at a sensible level, at two sample rates.
     for (const double rate : {44100.0, 96000.0}) {

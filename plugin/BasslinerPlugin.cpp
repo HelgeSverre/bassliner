@@ -105,6 +105,20 @@ protected:
         case kParameterDelayTime:
             setEnumeration(parameter, names(dsp::kDelayTimes));
             return;
+        case kParameterSubWave:
+            setEnumeration(parameter, kSubWaveNames);
+            return;
+        case kParameterSubOctave:
+            setEnumeration(parameter, kSubOctaveNames);
+            return;
+        case kParameterSubLevel:
+        case kParameterPitchEnvAmount:
+        case kParameterPitchEnvDecay:
+        case kParameterDriveTone:
+        case kParameterWidth:
+        case kParameterSlideTime:
+        case kParameterAccent:
+            return;
         default:
             break;
         }

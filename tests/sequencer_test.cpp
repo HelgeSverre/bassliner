@@ -1,6 +1,8 @@
 // The sequencer: where the steps start and end, which key sets the pitch,
 // Latch, and the mode without a pattern.
 
+#include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include "BasslinerSequencer.hpp"
@@ -26,6 +28,9 @@ struct Runner {
     Transport transport;
     Pattern pattern;
     std::vector<Event> events;
+    // The notes that start with no new attack, and the notes with an accent.
+    std::vector<Event> glides;
+    std::vector<Event> accents;
     int sample = 0;
 
     Runner() {
@@ -44,6 +49,10 @@ struct Runner {
                     events.push_back({sample, false, 0});
                 if (tick.noteOn)
                     events.push_back({sample, true, tick.note});
+                if (tick.glide)
+                    glides.push_back({sample, true, tick.note});
+                if (tick.accent)
+                    accents.push_back({sample, true, tick.note});
             }
             if (transport.playing)
                 transport.quarters += block * transport.tempo / 60.0 / kRate;
@@ -321,6 +330,31 @@ int main() {
         r.run(2 * kStep);
         CHECK(r.events.size() == 2 && r.events[1].on);
         CHECK(r.events[1].note == 47);
+    }
+
+    // A slide: the note lasts to the next step, and the note there starts
+    // with no new attack. A rest after a slide ends the note.
+    {
+        Runner r;
+        r.pattern.steps[0] = {true, 0, 0, 50, true, false};
+        r.pattern.steps[1] = {true, 7, 0, 50, true, true};
+        r.pattern.steps[2] = {true, 3, 0, 50};
+        r.pattern.steps[3] = {true, 0, 0, 50, true, false};
+        r.pattern.steps[4].on = false;
+        r.sequencer.keyDown(40);
+        r.run(4 * kStep + 64);
+        // Step 1 starts, steps 2 and 3 go on, step 3 ends at its gate,
+        // step 4 starts and ends at the rest.
+        CHECK(r.events.size() == 4);
+        CHECK(r.events[0].on && r.events[0].note == 40);
+        CHECK(!r.events[1].on);
+        CHECK(std::abs(r.events[1].sample - (2 * kStep + kStep / 2)) <= 2);
+        CHECK(r.events[2].on && std::abs(r.events[2].sample - 3 * kStep) <= 2);
+        CHECK(!r.events[3].on && std::abs(r.events[3].sample - 4 * kStep) <= 2);
+        CHECK(r.glides.size() == 2);
+        CHECK(r.glides[0].note == 47 && std::abs(r.glides[0].sample - kStep) <= 2);
+        CHECK(r.glides[1].note == 43);
+        CHECK(r.accents.size() == 1 && r.accents[0].note == 47);
     }
 
     // More keys than the list holds are safe.

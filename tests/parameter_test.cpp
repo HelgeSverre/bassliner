@@ -11,7 +11,7 @@ using namespace bassliner::plugin;
 
 int main() {
     // The IDs and the symbols are a contract with host sessions.
-    CHECK(kParameterCount == 63);
+    CHECK(kParameterCount == 72);
     const char* const symbols[kParameterCount] = {
         "seq", "seq_rate", "seq_steps", "seq_swing", "seq_latch", "seq_restart",
         "osc1_wave", "osc1_tune", "osc1_width", "osc1_table", "osc1_position",
@@ -29,6 +29,8 @@ int main() {
         "lfo2_dest1", "lfo2_amount1", "lfo2_dest2", "lfo2_amount2",
         "lfo3_shape", "lfo3_rate", "lfo3_phase", "lfo3_fade", "lfo3_restart",
         "lfo3_dest1", "lfo3_amount1", "lfo3_dest2", "lfo3_amount2",
+        "sub_wave", "sub_octave", "sub_level", "pitch_env_amount",
+        "pitch_env_decay", "drive_tone", "width", "slide_time", "accent",
     };
     for (std::uint32_t i = 0; i < kParameterCount; ++i)
         CHECK(std::strcmp(kParameterSpecs[i].symbol, symbols[i]) == 0);
@@ -42,6 +44,8 @@ int main() {
     CHECK(kParameterLfo1Shape == 36);
     CHECK(kParameterLfo2Shape == 45);
     CHECK(kParameterLfo3Amount2 == 62);
+    CHECK(kParameterSubWave == 63);
+    CHECK(kParameterAccent == 71);
     CHECK(lfoParameter(1, kLfoFieldRate) == kParameterLfo2Rate);
     CHECK(lfoDestination(2, 0) == kParameterLfo3Dest1);
     CHECK(lfoDestination(0, 1) == kParameterLfo1Dest2);
@@ -70,7 +74,7 @@ int main() {
     for (std::uint32_t i = 0; i < kParameterCount; ++i) {
         const bool fixed =
             i == kParameterOsc1Table ||
-            (i >= kParameterLfo1Shape &&
+            (i >= kParameterLfo1Shape && i <= kParameterLfo3Amount2 &&
              ((i - kParameterLfo1Shape) % kLfoFieldCount == kLfoFieldDest1 ||
               (i - kParameterLfo1Shape) % kLfoFieldCount == kLfoFieldDest2));
         CHECK(kParameterSpecs[i].automatable == !fixed);

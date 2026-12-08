@@ -101,21 +101,23 @@ inline constexpr Rect clearRect() noexcept {
 }
 
 // The steps: 16 columns in 4 groups of one beat.
-inline constexpr float kStepX = 86.0f;
-inline constexpr float kStepWidth = 46.0f;
+inline constexpr float kStepX = 134.0f;
+inline constexpr float kStepWidth = 43.0f;
 inline constexpr float kStepNumberY = 124.0f;
 inline constexpr float kStepNumberHeight = 16.0f;
 inline constexpr float kPitchY = 144.0f;
-inline constexpr float kPitchRow = 9.0f;
+inline constexpr float kPitchRow = 7.0f;
 inline constexpr int kPitchRows = 2 * kOffsetRange + 1;
 inline constexpr float kPitchHeight = kPitchRow * kPitchRows;
 inline constexpr float kCellHeight = 22.0f;
-inline constexpr float kOffsetY = 375.0f;
-inline constexpr float kOctaveY = 401.0f;
-inline constexpr float kGateY = 427.0f;
+inline constexpr float kOffsetY = 325.0f;
+inline constexpr float kOctaveY = 351.0f;
+inline constexpr float kGateY = 377.0f;
+inline constexpr float kSlideY = 403.0f;
+inline constexpr float kAccentY = 429.0f;
 
 inline constexpr float stepX(const int step) noexcept {
-    return kStepX + static_cast<float>(step) * 49.0f +
+    return kStepX + static_cast<float>(step) * 46.0f +
            static_cast<float>(step / 4) * 7.0f;
 }
 
@@ -134,10 +136,23 @@ inline constexpr Rect stepOctaveRect(const int step) noexcept {
 inline constexpr Rect stepGateRect(const int step) noexcept {
     return {stepX(step), kGateY, kStepWidth, kCellHeight};
 }
+inline constexpr Rect stepSlideRect(const int step) noexcept {
+    return {stepX(step), kSlideY, kStepWidth, kCellHeight};
+}
+inline constexpr Rect stepAccentRect(const int step) noexcept {
+    return {stepX(step), kAccentY, kStepWidth, kCellHeight};
+}
+// Slide Time and Accent: left of their rows.
+inline constexpr Rect slideTimeRect() noexcept {
+    return {82.0f, kSlideY, 46.0f, kCellHeight};
+}
+inline constexpr Rect accentAmountRect() noexcept {
+    return {92.0f, kAccentY, 36.0f, kCellHeight};
+}
 // The whole column of a step.
 inline constexpr Rect stepColumnRect(const int step) noexcept {
     return {stepX(step) - 2.0f, kStepNumberY - 2.0f, kStepWidth + 4.0f,
-            kGateY + kCellHeight - kStepNumberY + 4.0f};
+            kAccentY + kCellHeight - kStepNumberY + 4.0f};
 }
 
 // The top of the row of an offset in the pitch cell.
@@ -222,6 +237,11 @@ enum KnobSlot : int {
     kKnobDelayLowCut,
     kKnobDelayMix,
     kKnobVolume,
+    kKnobSubLevel,
+    kKnobDriveTone,
+    kKnobPitchAmount,
+    kKnobPitchDecay,
+    kKnobWidth,
     kKnobLfoRate,
     kKnobLfoPhase,
     kKnobLfoFade,
@@ -236,30 +256,35 @@ struct Knob {
 };
 
 inline constexpr std::array<Knob, kKnobCount> kKnobs{{
-    {226.0f, kKnobOneY, "TUNE", kParameterOsc1Tune},
-    {310.0f, kKnobOneY, "WIDTH", kParameterOsc1Width},
-    {418.0f, kKnobOneY, "TUNE", kParameterOsc2Tune},
-    {505.0f, kKnobOneY, "DETUNE", kParameterOsc2Detune},
-    {592.0f, kKnobOneY, "LEVEL", kParameterOsc2Level},
-    {689.0f, kKnobOneY, "CUTOFF", kParameterFilterCutoff},
-    {764.0f, kKnobOneY, "RESO", kParameterFilterResonance},
-    {839.0f, kKnobOneY, "ENV", kParameterFilterEnv},
-    {914.0f, kKnobOneY, "KEY", kParameterFilterKey},
-    {1029.0f, kKnobOneY, "AMOUNT", kParameterDriveAmount},
-    {1151.0f, kKnobOneY, "MIX", kParameterDriveMix},
-    {194.0f, kKnobTwoY, "ATTACK", kParameterAmpAttack},
-    {255.0f, kKnobTwoY, "DECAY", kParameterAmpDecay},
-    {316.0f, kKnobTwoY, "SUSTAIN", kParameterAmpSustain},
-    {377.0f, kKnobTwoY, "RELEASE", kParameterAmpRelease},
-    {590.0f, kKnobTwoY, "ATTACK", kParameterFilterAttack},
-    {651.0f, kKnobTwoY, "DECAY", kParameterFilterDecay},
-    {712.0f, kKnobTwoY, "SUSTAIN", kParameterFilterSustain},
-    {773.0f, kKnobTwoY, "RELEASE", kParameterFilterRelease},
-    {856.0f, kKnobTwoY, "TIME", kParameterDelayTime},
-    {929.0f, kKnobTwoY, "FEEDBACK", kParameterDelayFeedback},
-    {1002.0f, kKnobTwoY, "LOW CUT", kParameterDelayLowCut},
-    {1075.0f, kKnobTwoY, "MIX", kParameterDelayMix},
-    {1169.0f, kKnobTwoY, "VOLUME", kParameterVolume},
+    {196.0f, kKnobOneY, "TUNE", kParameterOsc1Tune},
+    {282.0f, kKnobOneY, "WIDTH", kParameterOsc1Width},
+    {377.0f, kKnobOneY, "TUNE", kParameterOsc2Tune},
+    {442.0f, kKnobOneY, "DETUNE", kParameterOsc2Detune},
+    {507.0f, kKnobOneY, "LEVEL", kParameterOsc2Level},
+    {744.0f, kKnobOneY, "CUTOFF", kParameterFilterCutoff},
+    {808.0f, kKnobOneY, "RESO", kParameterFilterResonance},
+    {872.0f, kKnobOneY, "ENV", kParameterFilterEnv},
+    {936.0f, kKnobOneY, "KEY", kParameterFilterKey},
+    {1022.0f, kKnobOneY, "AMOUNT", kParameterDriveAmount},
+    {1174.0f, kKnobOneY, "MIX", kParameterDriveMix},
+    {136.0f, kKnobTwoY, "ATTACK", kParameterAmpAttack},
+    {196.0f, kKnobTwoY, "DECAY", kParameterAmpDecay},
+    {256.0f, kKnobTwoY, "SUSTAIN", kParameterAmpSustain},
+    {316.0f, kKnobTwoY, "RELEASE", kParameterAmpRelease},
+    {464.0f, kKnobTwoY, "ATTACK", kParameterFilterAttack},
+    {524.0f, kKnobTwoY, "DECAY", kParameterFilterDecay},
+    {584.0f, kKnobTwoY, "SUSTAIN", kParameterFilterSustain},
+    {644.0f, kKnobTwoY, "RELEASE", kParameterFilterRelease},
+    {855.0f, kKnobTwoY, "TIME", kParameterDelayTime},
+    {916.0f, kKnobTwoY, "FEEDBACK", kParameterDelayFeedback},
+    {977.0f, kKnobTwoY, "LOW CUT", kParameterDelayLowCut},
+    {1038.0f, kKnobTwoY, "MIX", kParameterDelayMix},
+    {1180.0f, kKnobTwoY, "VOLUME", kParameterVolume},
+    {626.0f, kKnobOneY, "LEVEL", kParameterSubLevel},
+    {1098.0f, kKnobOneY, "TONE", kParameterDriveTone},
+    {716.0f, kKnobTwoY, "AMOUNT", kParameterPitchEnvAmount},
+    {776.0f, kKnobTwoY, "DECAY", kParameterPitchEnvDecay},
+    {1116.0f, kKnobTwoY, "WIDTH", kParameterWidth},
     {970.0f, kKnobLfoY, "RATE", kLfoFieldRate},
     {1062.0f, kKnobLfoY, "PHASE", kLfoFieldPhase},
     {1154.0f, kKnobLfoY, "FADE", kLfoFieldFade},
@@ -292,8 +317,8 @@ inline constexpr float knobValueY(const int slot) noexcept {
     return kKnobs[static_cast<std::size_t>(slot)].cy + 38.0f;
 }
 inline constexpr Rect knobValueRect(const int slot) noexcept {
-    return {kKnobs[static_cast<std::size_t>(slot)].cx - 34.0f,
-            knobValueY(slot) - 11.0f, 68.0f, 22.0f};
+    return {kKnobs[static_cast<std::size_t>(slot)].cx - 27.0f,
+            knobValueY(slot) - 11.0f, 54.0f, 22.0f};
 }
 
 // The knob at a position. -1: none.
@@ -318,20 +343,29 @@ struct Choices {
     std::array<const char*, 4> labels;
 };
 
-inline constexpr std::size_t kChoicesCount = 3;
+inline constexpr std::size_t kChoicesCount = 5;
 inline constexpr std::array<Choices, kChoicesCount> kChoices{{
     {kParameterOsc1Wave,
-     {28.0f, 512.0f, 196.0f, 28.0f},
+     {28.0f, 512.0f, 184.0f, 28.0f},
      4,
      {{"Saw", "Square", "Tri", "Table"}}},
     {kParameterOsc2Wave,
-     {374.0f, 512.0f, 262.0f, 28.0f},
+     {344.0f, 512.0f, 196.0f, 28.0f},
      3,
      {{"Saw", "Square", "Tri", ""}}},
     {kParameterFilterType,
-     {652.0f, 512.0f, 300.0f, 28.0f},
+     {712.0f, 512.0f, 256.0f, 28.0f},
      4,
      {{"LP 24", "LP 12", "BP 12", "HP 12"}}},
+    {kParameterSubWave,
+     {556.0f, 512.0f, 140.0f, 28.0f},
+     3,
+     {{"Sine", "Tri", "Square", ""}}},
+    // The octave of the sub oscillator: the value is the octaves down.
+    {kParameterSubOctave,
+     {556.0f, 546.0f, 140.0f, 22.0f},
+     3,
+     {{"0", "-1", "-2", ""}}},
 }};
 
 inline constexpr Rect choiceRect(const std::size_t row,
@@ -343,21 +377,21 @@ inline constexpr Rect choiceRect(const std::size_t row,
 }
 
 inline constexpr Rect tableRect() noexcept {
-    return {232.0f, 512.0f, 126.0f, 28.0f};
+    return {220.0f, 512.0f, 108.0f, 28.0f};
 }
 inline constexpr Rect oscPlotRect() noexcept {
-    return {28.0f, 552.0f, 150.0f, 110.0f};
+    return {28.0f, 552.0f, 110.0f, 110.0f};
 }
 // The eight drive processes: two rows of four.
 inline constexpr Rect driveRect(const int type) noexcept {
-    return {968.0f + static_cast<float>(type % 4) * 62.0f,
-            510.0f + static_cast<float>(type / 4) * 28.0f, 58.0f, 24.0f};
+    return {984.0f + static_cast<float>(type % 4) * 58.0f,
+            510.0f + static_cast<float>(type / 4) * 28.0f, 54.0f, 24.0f};
 }
 inline constexpr Rect envelopePlotRect(const bool filter) noexcept {
-    return {filter ? 424.0f : 28.0f, 716.0f, 120.0f, 140.0f};
+    return {filter ? 356.0f : 28.0f, 716.0f, 76.0f, 140.0f};
 }
 inline constexpr Rect delayPresetRect() noexcept {
-    return {820.0f, 716.0f, 290.0f, 28.0f};
+    return {824.0f, 716.0f, 244.0f, 28.0f};
 }
 
 // The groups: a line and a title above the controls.
@@ -368,16 +402,18 @@ struct Group {
     float width;
 };
 
-inline constexpr std::size_t kGroupCount = 8;
+inline constexpr std::size_t kGroupCount = 10;
 inline constexpr std::array<Group, kGroupCount> kGroups{{
-    {"OSC 1", 28.0f, kRowOneY, 330.0f},
-    {"OSC 2", 374.0f, kRowOneY, 262.0f},
-    {"FILTER", 652.0f, kRowOneY, 300.0f},
-    {"DRIVE", 968.0f, kRowOneY, 244.0f},
-    {"AMP ENVELOPE", 28.0f, kRowTwoY, 380.0f},
-    {"FILTER ENVELOPE", 424.0f, kRowTwoY, 380.0f},
-    {"PING-PONG DELAY", 820.0f, kRowTwoY, 290.0f},
-    {"OUTPUT", 1126.0f, kRowTwoY, 86.0f},
+    {"OSC 1", 28.0f, kRowOneY, 300.0f},
+    {"OSC 2", 344.0f, kRowOneY, 196.0f},
+    {"SUB", 556.0f, kRowOneY, 140.0f},
+    {"FILTER", 712.0f, kRowOneY, 256.0f},
+    {"DRIVE", 984.0f, kRowOneY, 228.0f},
+    {"AMP ENVELOPE", 28.0f, kRowTwoY, 312.0f},
+    {"FILTER ENVELOPE", 356.0f, kRowTwoY, 312.0f},
+    {"PITCH ENVELOPE", 684.0f, kRowTwoY, 124.0f},
+    {"PING-PONG DELAY", 824.0f, kRowTwoY, 244.0f},
+    {"OUTPUT", 1084.0f, kRowTwoY, 128.0f},
 }};
 
 inline constexpr float kStatusLineY = 884.0f;
@@ -670,6 +706,8 @@ enum class Target {
     StepOffset, // index: the step
     StepOctave, // index: the step
     StepGate,   // index: the step
+    StepSlide,  // index: the step
+    StepAccent, // index: the step
     ShiftLeft,
     ShiftRight,
     Clear,
@@ -727,6 +765,10 @@ inline Hit hitTest(const double x, const double y,
             return {Target::ShiftRight, -1, 0};
         if (clearRect().contains(x, y))
             return {Target::Clear, -1, 0};
+        if (slideTimeRect().contains(x, y))
+            return {Target::DragField, kParameterSlideTime, 0};
+        if (accentAmountRect().contains(x, y))
+            return {Target::DragField, kParameterAccent, 0};
         const int step = stepAt(x);
         if (step < 0)
             return {};
@@ -740,6 +782,10 @@ inline Hit hitTest(const double x, const double y,
             return {Target::StepOctave, step, 0};
         if (stepGateRect(step).contains(x, y))
             return {Target::StepGate, step, 0};
+        if (stepSlideRect(step).contains(x, y))
+            return {Target::StepSlide, step, 0};
+        if (stepAccentRect(step).contains(x, y))
+            return {Target::StepAccent, step, 0};
         return {};
     }
 
@@ -839,6 +885,11 @@ inline bool isParameterEnabled(const std::uint32_t index,
     case kParameterDelayFeedback:
     case kParameterDelayLowCut:
         return values[kParameterDelayMix] > 0.0f;
+    case kParameterSubWave:
+    case kParameterSubOctave:
+        return values[kParameterSubLevel] > 0.0f;
+    case kParameterPitchEnvDecay:
+        return values[kParameterPitchEnvAmount] != 0.0f;
     default:
         return true;
     }
@@ -897,8 +948,13 @@ inline void formatValue(const std::uint32_t index, const float parameter,
         return name(kOsc2WaveNames[choice]);
     case kParameterOsc1Table:
         return name(dsp::kTableNames[choice]);
+    case kParameterSubWave:
+        return name(kSubWaveNames[choice]);
+    case kParameterSubOctave:
+        return name(kSubOctaveNames[choice]);
     case kParameterOsc1Tune:
     case kParameterOsc2Tune:
+    case kParameterPitchEnvAmount:
         return formatSigned(value, " st", result, size);
     case kParameterOsc2Detune:
         return formatSigned(value, " ct", result, size);
@@ -906,6 +962,7 @@ inline void formatValue(const std::uint32_t index, const float parameter,
         return name(kFilterTypeNames[choice]);
     case kParameterFilterCutoff:
     case kParameterDelayLowCut:
+    case kParameterDriveTone:
         if (number >= 999.5)
             std::snprintf(result, size, "%.2f kHz", number / 1000.0);
         else
@@ -919,6 +976,8 @@ inline void formatValue(const std::uint32_t index, const float parameter,
     case kParameterFilterAttack:
     case kParameterFilterDecay:
     case kParameterFilterRelease:
+    case kParameterPitchEnvDecay:
+    case kParameterSlideTime:
         return formatTime(value, result, size);
     case kParameterDriveType:
         return name(dsp::kDriveNames[choice]);
@@ -935,7 +994,7 @@ inline void formatValue(const std::uint32_t index, const float parameter,
     default:
         break;
     }
-    if (index >= kParameterLfo1Shape) {
+    if (index >= kParameterLfo1Shape && index <= kParameterLfo3Amount2) {
         switch ((index - kParameterLfo1Shape) % kLfoFieldCount) {
         case kLfoFieldShape:
             return name(dsp::kLfoShapeNames[choice]);

@@ -37,6 +37,10 @@ public:
     struct Tick {
         bool noteOff = false; // the note ends. It comes before `noteOn`.
         bool noteOn = false;  // a note starts at `note`
+        // The note changes to `note` with no new attack: the step before
+        // has a slide.
+        bool glide = false;
+        bool accent = false;  // the note that starts or changes has an accent
         bool keyDown = false; // a key went down
         int note = 0;         // MIDI note number, can be outside 0 to 127
     };
@@ -59,6 +63,7 @@ public:
         lastStep_ = kNoStep;
         gateOff_ = -1.0;
         step_ = -1;
+        slide_ = false;
     }
 
     // Call it one time for each block, before the samples of the block.
@@ -145,6 +150,7 @@ public:
             running_ = false;
             step_ = -1;
             lastStep_ = kNoStep;
+            slide_ = false;
             if (sounding_) {
                 tick.noteOff = true;
                 sounding_ = false;
@@ -195,16 +201,26 @@ public:
             step_ = static_cast<int>((number % count + count) % count);
             const Step& step = pattern.steps[static_cast<std::size_t>(step_)];
             if (step.on && !late && pitchKey_ >= 0) {
-                tick.noteOn = true;
+                // After a step with a slide the note goes on.
+                if (sounding_ && slide_)
+                    tick.glide = true;
+                else
+                    tick.noteOn = true;
+                tick.accent = step.accent;
                 tick.note = pitchKey_ + step.offset + 12 * step.octave;
                 sounding_ = true;
-                // At 100 % the note lasts until the next step starts.
-                gateOff_ = step.gate >= 100
+                slide_ = step.slide;
+                // At 100 %, and with a slide, the note lasts until the next
+                // step starts.
+                gateOff_ = step.gate >= 100 || step.slide
                                ? -1.0
                                : start + length * step.gate / 100.0;
-            } else if (sounding_) {
-                tick.noteOff = true;
-                sounding_ = false;
+            } else {
+                slide_ = false;
+                if (sounding_) {
+                    tick.noteOff = true;
+                    sounding_ = false;
+                }
             }
         } else if (sounding_ && gateOff_ >= 0.0 && position_ >= gateOff_) {
             tick.noteOff = true;
@@ -255,6 +271,7 @@ private:
     int pitchKey_ = -1;
     bool running_ = false;
     bool sounding_ = false;
+    bool slide_ = false; // the step that sounds has a slide
     bool hostLocked_ = false;
     bool wasPlaying_ = false;
     bool fresh_ = false;
