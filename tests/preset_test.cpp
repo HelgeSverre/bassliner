@@ -56,7 +56,7 @@ int main() {
     CHECK(!kPrograms[2].pattern.steps[4].on && kPrograms[2].pattern.steps[7].on);
     CHECK(kPrograms[3].values[kParameterSeqSteps] == 12.0f);
     CHECK(kPrograms[5].pattern.steps[2].octave == 1);
-    CHECK(kPrograms[6].values[kParameterOsc1Table] == 3.0f);
+    CHECK(kPrograms[6].values[kParameterOsc1Table] == 11.0f);
     CHECK(kPrograms[8].pattern.steps[2].octave == 1);
     CHECK(kPrograms[11].pattern.steps[3].offset == 10);
     CHECK(kPrograms[11].pattern.steps[5].gate == 100);

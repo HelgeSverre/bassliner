@@ -1,7 +1,9 @@
 #pragma once
 
-// The eight wavetables of Osc 1. A table has 64 frames. A frame is one
-// cycle of a wave. The tables are made from formulas at the first use.
+// The wavetables of Osc 1. A frame is one cycle of a wave. The first eight
+// tables have 64 frames and are made from formulas. The other tables are
+// from the Access Virus TI (virus_tables.h) and have 3 to 64 frames. All
+// tables are made at the first use.
 //
 // Each frame is stored at nine levels. Level 0 has 256 harmonics, and each
 // next level has half as many. The reader takes the level whose highest
@@ -16,13 +18,16 @@
 #include <vector>
 
 #include "oscillator.h"
+#include "virus_tables.h"
 
 namespace bassliner::dsp {
 
-inline constexpr int kTableCount = 8;
+inline constexpr int kFormulaTableCount = 8;
+inline constexpr int kTableCount = kFormulaTableCount + kVirusTableCount;
+// The number of frames of a table that is made from a formula.
 inline constexpr int kTableFrames = 64;
 
-inline constexpr std::array<const char*, kTableCount> kTableNames{{
+inline constexpr std::array<const char*, kFormulaTableCount> kFormulaTableNames{{
     "Classic",
     "Harmonics",
     "Resonant",
@@ -32,6 +37,26 @@ inline constexpr std::array<const char*, kTableCount> kTableNames{{
     "Fold",
     "FM",
 }};
+
+inline constexpr std::array<const char*, kTableCount> kTableNames = [] {
+    std::array<const char*, kTableCount> names{};
+    for (int i = 0; i < kFormulaTableCount; ++i)
+        names[static_cast<std::size_t>(i)] =
+            kFormulaTableNames[static_cast<std::size_t>(i)];
+    for (int i = 0; i < kVirusTableCount; ++i)
+        names[static_cast<std::size_t>(kFormulaTableCount + i)] =
+            kVirusTables[static_cast<std::size_t>(i)].name;
+    return names;
+}();
+
+// The number of frames of a table.
+constexpr int tableFrames(const int table) noexcept {
+    return table < kFormulaTableCount
+               ? kTableFrames
+               : kVirusTables[static_cast<std::size_t>(
+                                  table - kFormulaTableCount)]
+                     .waves;
+}
 
 class Wavetables {
 public:
@@ -69,25 +94,27 @@ public:
     const float* frame(const int table, const int frame,
                        const int level) const noexcept {
         return data_.data() +
-               static_cast<std::size_t>(table * kTableFrames + frame) * stride_ +
+               static_cast<std::size_t>(
+                   first_[static_cast<std::size_t>(table)] + frame) *
+                   stride_ +
                offsets_[static_cast<std::size_t>(level)];
     }
 
-    // One sample. `position` goes from 0 (frame 0) to 1 (frame 63). `phase`
-    // goes from 0 to 1.
-    double read(const int table, const double position, const double phase,
+    // One sample. `position` goes from 0 (the first frame) to 1 (the last
+    // frame). `phase` goes from 0 to 1.
+    double read(const int number, const double position, const double phase,
                 const double increment) const noexcept {
+        const int table = std::clamp(number, 0, kTableCount - 1);
+        const int frames = tableFrames(table);
         const int level = levelFor(increment);
-        const double place =
-            std::clamp(position, 0.0, 1.0) * (kTableFrames - 1);
-        const int first = std::min(static_cast<int>(place), kTableFrames - 2);
+        const double place = std::clamp(position, 0.0, 1.0) * (frames - 1);
+        const int first = std::min(static_cast<int>(place), frames - 2);
         const double blend = place - first;
         const int size = levelSize(level);
         const double sample = std::clamp(phase, 0.0, 1.0) * size;
         const int index = std::min(static_cast<int>(sample), size - 1);
         const double part = sample - index;
-        const float* const a =
-            frame(std::clamp(table, 0, kTableCount - 1), first, level);
+        const float* const a = frame(table, first, level);
         const float* const b = a + stride_;
         const double low = a[index] + (a[index + 1] - a[index]) * part;
         const double high = b[index] + (b[index + 1] - b[index]) * part;
@@ -106,15 +133,18 @@ private:
             offset += static_cast<std::size_t>(levelSize(level)) + 1;
         }
         stride_ = offset;
-        data_.assign(
-            stride_ * static_cast<std::size_t>(kTableCount * kTableFrames),
-            0.0f);
+        int frames = 0;
+        for (int table = 0; table < kTableCount; ++table) {
+            first_[static_cast<std::size_t>(table)] = frames;
+            frames += tableFrames(table);
+        }
+        data_.assign(stride_ * static_cast<std::size_t>(frames), 0.0f);
 
         // sine[n] and cosine[n] are the levels of harmonic n.
         std::vector<double> sine(kMaxHarmonics + 1);
         std::vector<double> cosine(kMaxHarmonics + 1);
         std::vector<Complex> work;
-        for (int table = 0; table < kTableCount; ++table) {
+        for (int table = 0; table < kFormulaTableCount; ++table) {
             for (int index = 0; index < kTableFrames; ++index) {
                 const double t =
                     static_cast<double>(index) / (kTableFrames - 1);
@@ -138,6 +168,26 @@ private:
                     }
                 }
                 store(table, index, sine, cosine, work);
+            }
+        }
+        // The tables of the Virus are stored as harmonics.
+        for (int table = 0; table < kVirusTableCount; ++table) {
+            const VirusTable& source =
+                kVirusTables[static_cast<std::size_t>(table)];
+            for (int index = 0; index < source.waves; ++index) {
+                const std::int16_t* const wave =
+                    kVirusWaves + static_cast<std::size_t>(
+                                      source.first + index) *
+                                      kVirusHarmonics * 2;
+                std::fill(sine.begin(), sine.end(), 0.0);
+                std::fill(cosine.begin(), cosine.end(), 0.0);
+                const int harmonics =
+                    std::min<int>(kVirusHarmonics, kMaxHarmonics);
+                for (int n = 1; n <= harmonics; ++n) {
+                    cosine[static_cast<std::size_t>(n)] = wave[2 * (n - 1)];
+                    sine[static_cast<std::size_t>(n)] = -wave[2 * (n - 1) + 1];
+                }
+                store(kFormulaTableCount + table, index, sine, cosine, work);
             }
         }
     }
@@ -311,6 +361,8 @@ private:
 
     std::vector<float> data_;
     std::array<std::size_t, kLevels> offsets_{};
+    // The first frame of each table in data_.
+    std::array<int, kTableCount> first_{};
     std::size_t stride_ = 0;
 };
 

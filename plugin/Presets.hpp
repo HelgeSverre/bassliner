@@ -230,30 +230,35 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
     };
     setDelay(programs[5].values, 1);
 
-    // The Vowel A table. LFO 1 moves Position, LFO 2 moves Cutoff.
+    // The Throaty table of the Virus. LFO 1 goes through the table from
+    // the last frame to the first one in each step. LFO 2 moves Cutoff
+    // over one bar.
     programs[6] = {
         "Growl",
         programValues({
             {kParameterOsc1Wave, kWaveTable},
-            {kParameterOsc1Table, 3.0f},
-            {kParameterOsc1Position, 35.0f},
-            {kParameterOsc2Wave, kWaveSaw},
-            {kParameterOsc2Level, 35.0f},
-            {kParameterFilterType, kFilterLowPass12},
-            {kParameterFilterCutoff, 1400.0f},
-            {kParameterFilterResonance, 20.0f},
+            {kParameterOsc1Table, 11.0f},
+            {kParameterOsc1Position, 50.0f},
+            {kParameterOsc2Wave, kWaveTriangle},
+            {kParameterOsc2Tune, -12.0f},
+            {kParameterOsc2Level, 55.0f},
+            {kParameterFilterCutoff, 1600.0f},
+            {kParameterFilterResonance, 24.0f},
+            {kParameterFilterEnv, 15.0f},
+            {kParameterFilterDecay, 200.0f},
             {kParameterAmpRelease, 40.0f},
-            {kParameterDriveType, kDriveSoft},
-            {kParameterDriveAmount, 45.0f},
+            {kParameterDriveType, kDriveHard},
+            {kParameterDriveAmount, 50.0f},
             {lfoParameter(0, kLfoFieldShape), kLfoSawDown},
-            {lfoParameter(0, kLfoFieldRate), 4.0f},
+            {lfoParameter(0, kLfoFieldRate), 8.0f},
+            {lfoParameter(0, kLfoFieldRestart), kLfoEachStep},
             {lfoParameter(0, kLfoFieldDest1), kDestinationPosition},
-            {lfoParameter(0, kLfoFieldAmount1), 55.0f},
-            {lfoParameter(1, kLfoFieldRate), 6.0f},
+            {lfoParameter(0, kLfoFieldAmount1), 50.0f},
+            {lfoParameter(1, kLfoFieldRate), 2.0f},
             {lfoParameter(1, kLfoFieldDest1), kDestinationCutoff},
             {lfoParameter(1, kLfoFieldAmount1), 30.0f},
         }),
-        programPattern(".xxx", 90),
+        programPattern(".xxx", 95),
     };
 
     // A triangle with a very short filter envelope.

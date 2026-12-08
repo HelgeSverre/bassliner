@@ -138,8 +138,8 @@ A table has 64 frames. A frame is one cycle of a wave. Position goes from
 frame 0 to frame 63, and the oscillator blends the two frames next to the
 position.
 
-The plugin has eight tables. It makes them from formulas when it loads; it
-reads no file. Each frame is stored at several sizes with fewer harmonics for
+The plugin has 24 tables. It makes tables 0 to 7 from formulas when it
+loads. Tables 8 to 23 are from the Access Virus TI. It reads no file. Each frame is stored at several sizes with fewer harmonics for
 high notes, so a table does not alias.
 
 | No. | Table | Frame 0 | Frame 63 | How it is made |
@@ -152,6 +152,24 @@ high notes, so a table does not alias.
 | 5 | Sync | Saw | Saw at 8 times the pitch, in a window | A second saw that starts again with each cycle. Its pitch goes from 1 to 8 times the note. |
 | 6 | Fold | Sine | Sine, folded 8 times | A sine through a wave folder. The gain goes from 1 to 8. |
 | 7 | FM | Sine | Sine with many side bands | A sine with its phase moved by a sine at twice the pitch. The depth goes from 0 to 8. |
+
+Tables 0 to 7 have 64 frames. A table of the Virus has its own number of
+frames, and Position goes from its first frame to its last one:
+
+| No. | Table | Frames | No. | Table | Frames |
+| --- | --- | --- | --- | --- | --- |
+| 8 | Finger Bass | 6 | 16 | Pling Saw | 8 |
+| 9 | Robot Wars | 8 | 17 | Bump Sweep | 8 |
+| 10 | Sawsalito | 5 | 18 | Formantera | 12 |
+| 11 | Throaty | 7 | 19 | Voxonix | 11 |
+| 12 | Evil | 33 | 20 | Potassium | 18 |
+| 13 | FM Grit | 10 | 21 | Friction | 11 |
+| 14 | Eat Pulse | 15 | 22 | Bad Signs | 6 |
+| 15 | Roughage | 64 | 23 | Domina7rix | 7 |
+
+`tools/virus_tables.py` writes `dsp/virus_tables.h` from a file with the
+harmonics of the Virus tables. Roughage has 85 waves in the Virus and 64
+frames here.
 
 The editor draws the frame at the current position, and the frames next to
 it behind it. The picture moves when an LFO moves Position.
@@ -349,7 +367,7 @@ A preset sets every parameter and the pattern. The presets:
 | 3 | Triplet bass | Triplets, with a rest on the beat | Square, Low-pass 24 dB with resonance. |
 | 4 | Gallop | An eighth and two sixteenths | Saw, Hard drive. |
 | 5 | Octave jumper | Sixteenths that jump an octave | Saw and square, Trance 3/16 delay. |
-| 6 | Growl | Three sixteenths after each beat | Vowel A table, LFO 1 on Position, LFO 2 on Cutoff. |
+| 6 | Growl | Three sixteenths after each beat | Throaty table with a triangle an octave down, Hard drive. LFO 1 goes through the table in each step, LFO 2 moves Cutoff. |
 | 7 | Sub and click | A note on the second eighth of each beat | Triangle, very short filter envelope. |
 | 8 | Rolling octave | Three sixteenths after each beat, two of them an octave up | Two saws, Light drive. |
 | 9 | Offbeat lift | Two offbeat notes, then three sixteenths that go up an octave | Saw and square, Offbeat 1/4 delay. |
@@ -391,7 +409,7 @@ symbol is the name in LV2.
 | 6 | Osc 1 Wave | `osc1_wave` | 0 = Saw, 1 = Square, 2 = Triangle, 3 = Table | 0 = Saw | Yes |
 | 7 | Osc 1 Tune | `osc1_tune` | -24 to +24 st | 0 | Yes |
 | 8 | Osc 1 Width | `osc1_width` | 5 to 95 % | 50 | Yes |
-| 9 | Osc 1 Table | `osc1_table` | 0 to 7, see [The wavetables](#the-wavetables) | 0 = Classic | No |
+| 9 | Osc 1 Table | `osc1_table` | 0 to 23, see [The wavetables](#the-wavetables) | 0 = Classic | No |
 | 10 | Osc 1 Position | `osc1_position` | 0 to 100 % | 0 | Yes |
 | 11 | Osc 2 Wave | `osc2_wave` | 0 = Saw, 1 = Square, 2 = Triangle | 1 = Square | Yes |
 | 12 | Osc 2 Tune | `osc2_tune` | -24 to +24 st | -12 | Yes |
@@ -538,7 +556,8 @@ first configure downloads the pinned DPF revision.
 | Path | Content |
 | --- | --- |
 | `dsp/oscillator.h` | Saw, square and triangle. |
-| `dsp/wavetable.h` | The eight tables, the sizes for high notes, and the reader. |
+| `dsp/wavetable.h` | The tables, the sizes for high notes, and the reader. |
+| `dsp/virus_tables.h` | The harmonics of the Virus tables. `tools/virus_tables.py` writes it. |
 | `dsp/filter.h` | The ladder filter and the state-variable filter. |
 | `dsp/envelope.h` | The envelope. |
 | `dsp/drive.h` | The seven drive processes. |

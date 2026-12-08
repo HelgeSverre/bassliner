@@ -622,7 +622,8 @@ inline int menuCount(const int menu) noexcept {
     }
 }
 
-// The list opens below its control, or above it when it does not fit.
+// The list opens below its control, or above it when it does not fit. A
+// list that fits on neither side goes as low as it can, over its control.
 inline Rect menuRect(const int menu) noexcept {
     const Rect anchor = menuAnchor(menu);
     const float width = std::max(anchor.width, 96.0f);
@@ -630,8 +631,10 @@ inline Rect menuRect(const int menu) noexcept {
         static_cast<float>(menuCount(menu)) * kMenuItemHeight + 8.0f;
     const float x = std::min(anchor.x, kWidth - 8.0f - width);
     const float below = anchor.bottom() + 4.0f;
-    const float y =
-        below + height <= kHeight - 8.0f ? below : anchor.y - 4.0f - height;
+    const float above = anchor.y - 4.0f - height;
+    const float y = below + height <= kHeight - 8.0f
+                        ? below
+                        : above >= 8.0f ? above : kHeight - 8.0f - height;
     return {x, y, width, height};
 }
 

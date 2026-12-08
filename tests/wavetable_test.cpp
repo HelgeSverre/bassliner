@@ -2,6 +2,7 @@
 // level for high notes.
 
 #include <cmath>
+#include <cstring>
 
 #include "check.h"
 #include "wavetable.h"
@@ -20,7 +21,7 @@ int main() {
     CHECK(Wavetables::levelFor(0.45) == Wavetables::kLevels - 1);
 
     for (int table = 0; table < kTableCount; ++table) {
-        for (int frame = 0; frame < kTableFrames; ++frame) {
+        for (int frame = 0; frame < tableFrames(table); ++frame) {
             const float* const data = tables.frame(table, frame, 0);
             const int size = Wavetables::levelSize(0);
             double peak = 0.0;
@@ -62,8 +63,11 @@ int main() {
 
     // The last level of every table has one harmonic.
     for (int table = 0; table < kTableCount; ++table) {
-        const float* const data =
-            tables.frame(table, 40, Wavetables::kLevels - 1);
+        const float* const data = tables.frame(
+            table,
+            tableFrames(table) - 1,
+            Wavetables::kLevels - 1
+        );
         const int size = Wavetables::levelSize(Wavetables::kLevels - 1);
         double re = 0.0;
         double im = 0.0;
@@ -82,7 +86,29 @@ int main() {
     const double b = tables.read(0, 1.0 / 63.0, 0.3, 0.001);
     const double half = tables.read(0, 0.5 / 63.0, 0.3, 0.001);
     CHECK_NEAR(half, 0.5 * (a + b), 1.0e-6);
-    CHECK(std::isfinite(tables.read(9, 2.0, 1.0, 0.0)));
+    CHECK(std::isfinite(tables.read(99, 2.0, 1.0, 0.0)));
+
+    // The tables of the Virus: the names, and frames that differ.
+    CHECK(kTableCount == 24);
+    CHECK(std::strcmp(kTableNames[7], "FM") == 0);
+    CHECK(std::strcmp(kTableNames[8], "Finger Bass") == 0);
+    CHECK(std::strcmp(kTableNames[11], "Throaty") == 0);
+    CHECK(std::strcmp(kTableNames[23], "Domina7rix") == 0);
+    for (int table = kFormulaTableCount; table < kTableCount; ++table) {
+        CHECK(tableFrames(table) >= 3 && tableFrames(table) <= 64);
+        double difference = 0.0;
+        for (int i = 0; i < 64; ++i) {
+            const double phase = i / 64.0;
+            difference = std::max(
+                difference,
+                std::abs(
+                    tables.read(table, 0.0, phase, 0.001) -
+                    tables.read(table, 1.0, phase, 0.001)
+                )
+            );
+        }
+        CHECK(difference > 0.05);
+    }
     CHECK(std::isfinite(tables.read(-1, -1.0, 0.0, 0.6)));
     return test::result("wavetable");
 }

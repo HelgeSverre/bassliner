@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "wavetable.h"
+
 namespace bassliner::plugin {
 
 // Hosts store these IDs in sessions. Do not rename, reorder, or remove an
@@ -154,7 +156,8 @@ inline constexpr std::array<ParameterSpec, kParameterCount> kParameterSpecs{{
     {"Osc 1 Tune", "osc1_tune", "st", -24.0f, 24.0f, 0.0f, true, false, true},
     {"Osc 1 Width", "osc1_width", "%", 5.0f, 95.0f, 50.0f, false, false, true},
     // A change of table while a note plays makes a click.
-    {"Osc 1 Table", "osc1_table", "", 0.0f, 7.0f, 0.0f, true, false, false},
+    {"Osc 1 Table", "osc1_table", "", 0.0f, dsp::kTableCount - 1.0f, 0.0f, true,
+     false, false},
     {"Osc 1 Position", "osc1_position", "%", 0.0f, 100.0f, 0.0f, false, false,
      true},
     {"Osc 2 Wave", "osc2_wave", "", 0.0f, 2.0f, 1.0f, true, false, true},

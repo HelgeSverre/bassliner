@@ -1454,9 +1454,13 @@ private:
         lineJoin(MITER);
         if (table) {
             char text[16]{};
+            const int frames = dsp::tableFrames(
+                static_cast<int>(parameters_[kParameterOsc1Table])
+            );
             std::snprintf(text, sizeof(text), "%d/%d",
-                          static_cast<int>(std::lround(position * 63.0)) + 1,
-                          dsp::kTableFrames);
+                          static_cast<int>(
+                              std::lround(position * (frames - 1))) + 1,
+                          frames);
             value(r.right() - 7.0f, r.y + 11.0f, text, 10.0f, kMuted,
                   ALIGN_RIGHT | ALIGN_MIDDLE);
         }
