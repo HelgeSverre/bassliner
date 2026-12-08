@@ -2,11 +2,6 @@
 
 **A bass synthesizer with a step sequencer, for trance basslines.**
 
-> **Status: first version, 0.1.0.** The plugin builds and passes its tests,
-> `auval` and `lv2_validate` on macOS. Nobody has checked the sound of the
-> presets by ear yet. This file is the contract for the parameters and the
-> state: change this file first, then the code.
-
 ![The editor](docs/screenshots/bassliner.png)
 
 Bassliner plays one note at a time. You hold a key, and the sequencer plays a
@@ -344,8 +339,7 @@ Bassliner is an instrument, so it has no Bypass.
 The editor has no state for the preset name. It shows the name of the preset
 whose values and pattern are set, and "Custom" for other values.
 
-A preset sets every parameter and the pattern. The first version has these
-presets:
+A preset sets every parameter and the pattern. The presets:
 
 | No. | Preset | Pattern | Sound |
 | --- | --- | --- | --- |
@@ -565,21 +559,14 @@ first configure downloads the pinned DPF revision.
 | `assets/ui/runtime/` | The fonts of the editor. |
 | `docs/screenshots/` | Pictures of the editor, made by `just screenshots`. |
 
-## Open points
+## Limits
 
-- **The sound of the presets.** Their values are set by reasoning and by
-  level tests, not by ear.
-- **`pluginval` and `clap-validator`** have not run on the VST3 and the
-  CLAP. The Linux and Windows builds have not run.
-- **The size of the editor.** It is 1240 by 934 units. That is high for a
-  display with 1080 lines.
-- **A note longer than one step** is not possible: a step has no tie. The
-  Gallop preset has a sixteenth where the name asks for an eighth.
-- **The envelope times** have no curve control. A trance bass may need a
-  snappier decay curve than a plain exponential one.
-- **Pitch bend range** is fixed at 2 semitones.
-- **User wavetables** are not planned for the first version. The editor has
-  no file dialog.
+- A step has no tie: a note is at most one step long.
+- The envelopes have no curve control: attack is linear, decay and release
+  are exponential.
+- The pitch bend range is 2 semitones.
+- The wavetables are fixed: the plugin loads no wavetable files.
+- The editor is 1240 by 934 units at 100 %.
 
 ## Licence
 
