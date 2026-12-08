@@ -14,9 +14,10 @@ int main() {
         "Rolling octave", "Offbeat lift", "Skip roll", "Acid seventh",
         "Minor climb", "Wide arp", "Low drop", "Top hop",
         "Ramp roll", "Dotted push", "Three three two", "Octave weave",
-        "Phrygian line",
+        "Phrygian line", "Rolling line", "Third drop", "Fourth hit",
+        "Low and high", "Five roll", "Minor acid",
     };
-    CHECK(kPrograms.size() == 21);
+    CHECK(kPrograms.size() == 27);
     for (std::size_t i = 0; i < kPrograms.size(); ++i) {
         const Program& program = kPrograms[i];
         CHECK(std::strcmp(program.name, names[i]) == 0);
@@ -70,6 +71,13 @@ int main() {
     CHECK(kPrograms[18].pattern.steps[14].offset == -2);
     CHECK(kPrograms[19].pattern.steps[1].octave == -1);
     CHECK(kPrograms[20].pattern.steps[6].offset == 3);
+    CHECK(kPrograms[21].pattern.steps[1].octave == -1);
+    CHECK(kPrograms[22].pattern.steps[2].offset == -3);
+    CHECK(kPrograms[23].values[kParameterSeqSteps] == 12.0f);
+    CHECK(kPrograms[23].pattern.steps[11].octave == 1);
+    CHECK(kPrograms[24].pattern.steps[1].offset == 7);
+    CHECK(kPrograms[25].values[kParameterSeqSteps] == 5.0f);
+    CHECK(kPrograms[26].pattern.steps[11].offset == 8);
 
     // No two presets are the same.
     for (std::size_t a = 0; a < kPrograms.size(); ++a) {

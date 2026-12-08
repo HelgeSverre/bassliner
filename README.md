@@ -382,6 +382,12 @@ A preset sets every parameter and the pattern. The presets:
 | 18 | Three three two | Three, three and two sixteenths, two times | Saw and square, Low-pass 12 dB, Light drive, Midbass slap delay. |
 | 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key | Resonant table, LFO 1 on Position, Trance 3/16 delay. |
 | 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, Hard drive, Offbeat 1/4 delay. |
+| 21 | Rolling line | Sixteenths around the key: a tone down, an octave down, the key, a tone up | Two saws, Soft drive, Midbass slap delay. |
+| 22 | Third drop | Three sixteenths after each beat, with a minor third down | Finger Bass table and square, Light drive. |
+| 23 | Fourth hit | Sixteenths with a fourth on step 6 and a high fourth on step 12; 12 steps | Square and saw, Trance 3/16 delay. |
+| 24 | Low and high | The key an octave down on every other sixteenth, and a line above it | Saw and square, Low-pass 12 dB, Trance 3/16 delay. |
+| 25 | Five roll | The key, a minor seventh and a minor third; 5 steps | FM Grit table with a triangle an octave down, Wide 1/8 delay. |
+| 26 | Minor acid | A line of one bar in a minor key | Saw, high resonance, Hard drive, Offbeat 1/4 delay. |
 
 Presets 8 to 15 have patterns after the Trance bank of HY-SeqCollection2
 by HY-Plugins, with changes. That bank has slides; Bassliner has none, so a
@@ -390,6 +396,10 @@ step with a slide there has a gate of 100 % here.
 Presets 16 to 20 have patterns after the factory bank of HY-SEQ32 by
 HY-Plugins, with changes. Ramp roll has a rise of the gate where that bank
 has a rise of the velocity.
+
+Presets 21 to 26 have patterns after the Aequor Sound basses and the Acid
+bank of HY-SeqCollection2, with changes. The notes are moved so that the
+main note of the line is the held key.
 
 ## Parameters
 

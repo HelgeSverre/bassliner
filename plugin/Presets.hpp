@@ -76,7 +76,7 @@ struct Program {
     Pattern pattern;
 };
 
-inline constexpr std::size_t kProgramCount = 21;
+inline constexpr std::size_t kProgramCount = 27;
 
 namespace detail {
 
@@ -639,6 +639,206 @@ inline std::array<Program, kProgramCount> makePrograms() noexcept {
         }),
     };
     setDelay(programs[20].values, 3);
+
+    // Presets 21 to 26 have patterns after the Aequor Sound basses and the
+    // Acid bank of HY-SeqCollection2, with changes. The notes are moved so
+    // that the main note of the line is the held key.
+
+    // A rolling line around the key: a tone down, the key an octave down,
+    // the key, a tone up.
+    programs[21] = {
+        "Rolling line",
+        programValues({
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Detune, 10.0f},
+            {kParameterOsc2Level, 80.0f},
+            {kParameterFilterCutoff, 380.0f},
+            {kParameterFilterResonance, 18.0f},
+            {kParameterFilterEnv, 42.0f},
+            {kParameterFilterDecay, 130.0f},
+            {kParameterAmpRelease, 30.0f},
+            {kParameterDriveType, kDriveSoft},
+            {kParameterDriveAmount, 30.0f},
+        }),
+        linePattern({
+            {-2, 0, 60},
+            {0, -1, 60},
+            {0, 0, 60},
+            {2, 0, 60},
+            {-2, 0, 60},
+            {0, -1, 60},
+            {0, 0, 60},
+            {0, 0, 60},
+        }),
+    };
+    setDelay(programs[21].values, 5);
+
+    // Three sixteenths after each beat, with a minor third down in the
+    // first beat of each half bar.
+    programs[22] = {
+        "Third drop",
+        programValues({
+            {kParameterOsc1Wave, kWaveTable},
+            {kParameterOsc1Table, 8.0f},
+            {kParameterOsc1Position, 40.0f},
+            {kParameterOsc2Level, 60.0f},
+            {kParameterFilterCutoff, 450.0f},
+            {kParameterFilterResonance, 20.0f},
+            {kParameterFilterEnv, 40.0f},
+            {kParameterFilterDecay, 140.0f},
+            {kParameterAmpRelease, 35.0f},
+            {kParameterDriveType, kDriveLight},
+            {kParameterDriveAmount, 30.0f},
+        }),
+        linePattern({
+            {0, 0, 0},
+            {0, 0, 70},
+            {-3, 0, 70},
+            {0, 0, 70},
+            {0, 0, 0},
+            {0, 0, 70},
+            {0, 0, 70},
+            {0, 0, 70},
+        }),
+    };
+
+    // Sixteenths on the key with a fourth on step 6 and a high fourth on
+    // step 12. Twelve steps: the pattern moves against the bar.
+    programs[23] = {
+        "Fourth hit",
+        programValues({
+            {kParameterSeqSteps, 12.0f},
+            {kParameterOsc1Wave, kWaveSquare},
+            {kParameterOsc1Width, 40.0f},
+            {kParameterOsc2Wave, kWaveSaw},
+            {kParameterOsc2Tune, 0.0f},
+            {kParameterOsc2Level, 65.0f},
+            {kParameterFilterCutoff, 340.0f},
+            {kParameterFilterResonance, 30.0f},
+            {kParameterFilterEnv, 45.0f},
+            {kParameterFilterDecay, 120.0f},
+            {kParameterAmpRelease, 30.0f},
+        }),
+        linePattern({
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {5, 0, 80},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {5, 1, 80},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+        }),
+    };
+    setDelay(programs[23].values, 1);
+
+    // The key an octave down on every other sixteenth, and a line above it:
+    // a fifth, a major third, a fifth, a second.
+    programs[24] = {
+        "Low and high",
+        programValues({
+            {kParameterOsc2Level, 50.0f},
+            {kParameterFilterType, kFilterLowPass12},
+            {kParameterFilterCutoff, 600.0f},
+            {kParameterFilterResonance, 16.0f},
+            {kParameterFilterEnv, 34.0f},
+            {kParameterFilterDecay, 150.0f},
+            {kParameterAmpRelease, 40.0f},
+        }),
+        linePattern({
+            {0, -1, 70},
+            {7, 0, 70},
+            {0, -1, 70},
+            {4, 0, 70},
+            {0, -1, 70},
+            {7, 0, 70},
+            {0, -1, 70},
+            {2, 0, 70},
+        }),
+    };
+    setDelay(programs[24].values, 1);
+
+    // Five sixteenths: the key two times, a minor seventh, a minor third,
+    // the key. Five steps: the pattern moves against the bar.
+    programs[25] = {
+        "Five roll",
+        programValues({
+            {kParameterSeqSteps, 5.0f},
+            {kParameterOsc1Wave, kWaveTable},
+            {kParameterOsc1Table, 13.0f},
+            {kParameterOsc1Position, 25.0f},
+            {kParameterOsc2Wave, kWaveTriangle},
+            {kParameterOsc2Tune, -12.0f},
+            {kParameterOsc2Level, 50.0f},
+            {kParameterFilterCutoff, 700.0f},
+            {kParameterFilterResonance, 22.0f},
+            {kParameterFilterEnv, 30.0f},
+            {kParameterFilterDecay, 110.0f},
+            {kParameterAmpRelease, 30.0f},
+        }),
+        linePattern({
+            {0, 0, 55},
+            {0, 0, 55},
+            {10, 0, 100},
+            {3, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+            {0, 0, 55},
+        }),
+    };
+    setDelay(programs[25].values, 2);
+
+    // A line of one bar in a minor key, with a minor sixth at the top.
+    programs[26] = {
+        "Minor acid",
+        programValues({
+            {kParameterFilterCutoff, 220.0f},
+            {kParameterFilterResonance, 65.0f},
+            {kParameterFilterEnv, 58.0f},
+            {kParameterFilterDecay, 150.0f},
+            {kParameterAmpRelease, 40.0f},
+            {kParameterDriveType, kDriveHard},
+            {kParameterDriveAmount, 30.0f},
+        }),
+        linePattern({
+            {0, 0, 50},
+            {3, -1, 50},
+            {5, 0, 100},
+            {0, 0, 50},
+            {3, 0, 50},
+            {7, 0, 100},
+            {0, 0, 50},
+            {3, 0, 50},
+            {5, 0, 50},
+            {3, 0, 50},
+            {5, 0, 50},
+            {8, 0, 50},
+            {3, 0, 100},
+            {0, 0, 50},
+            {7, 0, 100},
+            {3, 0, 50},
+        }),
+    };
+    setDelay(programs[26].values, 3);
+
     return programs;
 }
 
