@@ -1,18 +1,21 @@
 # Bassliner
 
-**A bass synthesizer with a step sequencer, for trance basslines.**
+[![Build](https://github.com/HelgeSverre/bassliner/actions/workflows/build.yml/badge.svg)](https://github.com/HelgeSverre/bassliner/actions/workflows/build.yml)
+![VST3](https://img.shields.io/badge/VST3-supported-success)
+![CLAP](https://img.shields.io/badge/CLAP-supported-success)
+![LV2](https://img.shields.io/badge/LV2-supported-success)
+![Audio Unit](https://img.shields.io/badge/Audio%20Unit-supported-success)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-![The editor](docs/screenshots/bassliner.png)
+**A monophonic bass synth with a 16-step sequencer for trance basslines.**
 
-Bassliner plays one note at a time. You hold a key, and the sequencer plays a
-pattern of steps on that note: an offbeat bass, a rolling bass, a triplet
-bass. Each step is a number of semitones from the key that you hold, so one
-pattern works on every note.
+Hold one key to play a pattern. Change keys to transpose the whole line,
+including its slides, accents and rests. The two oscillators feed a filter,
+drive and ping-pong delay. Three LFOs can each move two controls.
 
-The sound comes from two oscillators, a filter, two envelopes, a drive stage
-and a ping-pong delay. Three LFOs can each move two controls.
+[Install](#install) · [Quick start](#quick-start) · [Controls](#controls) · [Build](#build) · [References](#references)
 
-Editor design: <https://claude.ai/artifact/JNUfay5on1C5XQpjb7PsAj>
+[![Bassliner with the step sequencer, synth controls and modulation panel](docs/screenshots/bassliner.png)](docs/screenshots/bassliner.png)
 
 ## What it does
 
@@ -44,37 +47,65 @@ Editor design: <https://claude.ai/artifact/JNUfay5on1C5XQpjb7PsAj>
 | LV2 | `Bassliner.lv2` |
 | Audio Unit (macOS) | `Bassliner.component` |
 
-The plugin is an instrument with a MIDI input and one stereo output. It
-builds on macOS, Linux and Windows with the same setup as
-[Monolizer](https://github.com/HelgeSverre/monolizer),
-[NineOhNine](https://github.com/HelgeSverre/nineohnine) and Ducker.
+Bassliner takes MIDI notes and returns stereo audio. It builds on macOS, Linux and Windows.
 
-## Signal path
+## Install
 
-```
-MIDI note --> sequencer --> pitch, gate, slide and accent
-                               |
-        Osc 1 --+              v
-                +--> Filter --> Amp --> Drive --> Tone --+--> Width --> Delay --> Volume --> out
-        Osc 2 --+       ^        ^                       |
-                        |        |                       |
-                  Filter env   Amp env                   |
-                                 |                       |
-        Sub ------------------> Amp ---------------------+
+[Build from source](#build) or download and extract an archive from a successful [Actions run](https://github.com/HelgeSverre/bassliner/actions/workflows/build.yml) while its artifacts are available.
 
-Pitch env --> Osc 1 and Osc 2
-LFO 1, LFO 2, LFO 3 --> two destinations each
-```
+Copy the entire bundle for your format into the matching folder. From a source checkout, `just install` builds and copies the bundles for your user account.
 
-There is one voice. The oscillators, the filter, the amplifier and the drive
-are mono. Width and the delay make the signal stereo.
+| System | VST3 | CLAP | LV2 | Audio Unit |
+| --- | --- | --- | --- | --- |
+| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` | `~/Library/Audio/Plug-Ins/LV2` | `~/Library/Audio/Plug-Ins/Components` |
+| Linux | `~/.vst3` | `~/.clap` | `~/.lv2` | — |
+| Windows | `%LOCALAPPDATA%\Programs\Common\VST3` | `%LOCALAPPDATA%\Programs\Common\CLAP` | `%APPDATA%\LV2` | — |
 
-## The sequencer
+Rescan plugins in your DAW and look for **Bassliner** under instruments.
+
+## Quick start
+
+1. Load **Bassliner** on an instrument track and choose **Offbeat classic** in the [preset menu](docs/screenshots/bassliner-presets.png).
+2. Start playback and hold A1. You should hear one bass note between each pair of beats. Hold another key to transpose the pattern.
+3. Try [**Growl**](docs/screenshots/bassliner-growl.png) and listen to the wavetable and cutoff move on each step. Turn off **Sequencer** to play individual notes.
+
+## Controls
+
+[Sequencer](#the-sequencer) · [Oscillators](#the-oscillators) · [Filter](#the-filter) · [Envelopes](#the-envelopes) · [Drive](#drive) · [Width](#width) · [Delay](#the-delay) · [LFOs](#the-lfos)
+
+### Using the editor
+
+| To do this | Do this |
+| --- | --- |
+| Put a note on a step | Click a row in the tall cell of the step. Drag to set more steps. |
+| Make a step a rest | Click its note, click its number, or click the step with the right button. |
+| Change Semi, Oct or Gate | Drag the cell up or down, or use the wheel. A double click gives the default value. |
+| Set Slide or Accent | Click the cell of the step in the Slide or Accent row. Drag the field next to the name of the row for Slide Time and Accent. |
+| Move the pattern | The two arrows move the steps inside the length of the pattern. Clear makes every step a rest. |
+| Change a knob | Drag up or down, or use the wheel. Shift makes the change finer. A double click gives the default value. |
+| Type a value | Double-click the value below a knob. Enter takes it, Escape leaves it. |
+| Connect an LFO | Drag its tab to a knob. Escape ends the drag. |
+
+### The header and the presets
+
+| Control | What it does |
+| --- | --- |
+| **Preset** | The name of the preset. A click opens the list. The arrows select the previous and the next preset. "Custom" shows after a change. |
+| **Size** | The editor size: 100 %, 150 % or 200 %. |
+
+Bassliner is an instrument, so it has no Bypass.
+
+The editor has no state for the preset name. It shows the name of the preset
+whose values and pattern are set, and "Custom" for other values.
+
+See [presets and state](#presets-and-state) for the factory bank and pattern format.
+
+### The sequencer
 
 The sequencer runs while a key is held. The key sets the pitch of the
 pattern.
 
-### A step
+#### A step
 
 | Field | Values | What it does |
 | --- | --- | --- |
@@ -104,7 +135,7 @@ bass.
 The pattern is part of the plugin state. It is not a set of parameters, so a
 host cannot automate one step. A preset holds a pattern.
 
-### Timing
+#### Timing
 
 | Case | What the sequencer does |
 | --- | --- |
@@ -119,7 +150,7 @@ Swing moves every second step later. At 0 % the steps are even. At 100 % the
 second step of each pair is at two thirds of the pair, which is a triplet
 feel.
 
-### Keys
+#### Keys
 
 - The last key that went down sets the pitch. When it goes up, the pitch
   goes back to a key that is still held.
@@ -131,7 +162,7 @@ feel.
 - A change of Sequencer ends the note. The new mode starts with the keys
   that are held.
 
-## The oscillators
+### The oscillators
 
 All oscillators start at phase 0 when a note starts. Every note of a pattern
 then has the same attack.
@@ -149,57 +180,49 @@ In the editor, the second knob of Osc 1 is Width while the wave is Square,
 and Position while the wave is Table. For Saw and Triangle the knob is
 dimmed.
 
-Saw and Square are made with a correction at each step of the wave
-(PolyBLEP), so they do not alias. The triangle has no correction: its
-harmonics fall fast, and at the pitch of a bass their aliases are far below
-what a listener hears.
+#### The wavetables
 
-### The wavetables
+Osc 1 has 24 built-in tables. **Position** blends adjacent frames, from the
+first at 0% to the last at 100%. Each frame contains one waveform cycle.
+The editor shows the current frame and its neighbours. Automate Position for
+a sweep. The host cannot automate Table because switching tables mid-note can click.
 
-A table has 64 frames. A frame is one cycle of a wave. Position goes from
-frame 0 to frame 63, and the oscillator blends the two frames next to the
-position.
+<details>
+<summary>All 24 wavetables and their frame counts</summary>
 
-The plugin has 24 tables. It makes tables 0 to 7 from formulas when it
-loads. Tables 8 to 23 are from the Access Virus TI. It reads no file. Each frame is stored at several sizes with fewer harmonics for
-high notes, so a table does not alias.
+Tables 0–7 each have 64 frames. Bassliner generates them from formulas.
 
-| No. | Table | Frame 0 | Frame 63 | How it is made |
-| --- | --- | --- | --- | --- |
-| 0 | Classic | Triangle | Narrow pulse | Triangle, then saw, then square, then a pulse of 5 %. |
-| 1 | Harmonics | A note on the second eighth of each beat | Two saws and a sine sub. The filter starts open and closes in the note. A short pitch envelope. |
-| 2 | Resonant | Three sixteenths after each beat, the first one soft | Two saws, sub, Light drive, Width. |
-| 3 | Vowel A | Triplets, with a rest on the beat, the second one with an accent | Square and saw, sub, Hard drive. |
-| 4 | Vowel B | Two sixteenths before each beat, the second one short | Saw, sub, Hard drive, a short pitch envelope. |
-| 5 | Sync | Sixteenths that jump an octave; the low note slides up | Two saws an octave apart, sub, Trance 3/16 delay. |
-| 6 | Fold | Three sixteenths after each beat | Throaty table and a saw, sub, Hard drive, Width. LFO 1 goes through the table in each step, LFO 2 moves Cutoff. |
-| 7 | FM | A note on the second eighth of each beat | A sine sub with a saw that only the attack lets through, and a pitch envelope of an octave. |
+| ID | Table | How the sound changes with Position |
+| ---: | --- | --- |
+| 0 | Classic | Triangle to saw to square to a 5% pulse. |
+| 1 | Harmonics | Builds a saw one harmonic at a time, from the fundamental to 64 harmonics. |
+| 2 | Resonant | Moves a resonant low-pass peak from harmonic 2 to harmonic 40. |
+| 3 | Vowel A | Moves two formants through U, O, A, E and I. |
+| 4 | Vowel B | Raises three formants by one octave. |
+| 5 | Sync | Sweeps a windowed saw from one to eight cycles per period. |
+| 6 | Fold | Raises the input gain of a sine wave folder from 1 to 8. |
+| 7 | FM | Increases phase modulation by a sine at twice the oscillator frequency. |
 
-Tables 0 to 7 have 64 frames. A table of the Virus has its own number of
-frames, and Position goes from its first frame to its last one:
+Tables 8–23 use harmonic data from the Access Virus TI. Each has its own frame count.
 
-| No. | Table | Frames | No. | Table | Frames |
-| --- | --- | --- | --- | --- | --- |
-| 8 | Finger Bass | Three sixteenths after each beat, two of them an octave up | Two saws, sub, Light drive, Width. |
-| 9 | Robot Wars | Two offbeat notes, then three sixteenths that go up an octave | Saw and square, sub, Offbeat 1/4 delay. |
-| 10 | Sawsalito | Two offbeat notes, two sixteenths and a rest | Narrow square, Low-pass 12 dB, sub, Soft drive. |
-| 11 | Throaty | Sixteenths with a low octave, a minor seventh and a fifth; two slides | Saw, high resonance, Hard drive, strong accents, Trance 3/16 delay. |
-| 12 | Evil | A minor chord that goes up into the next octave | Two saws an octave apart, Low-pass 12 dB, sub, Width, Trance 3/16 delay. |
-| 13 | FM Grit | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Width, Wide 1/8 delay. |
-| 14 | Eat Pulse | Two low notes that slide up to the key, with a rest at the end of each half bar | Square and saw, sub, Hard drive. |
-| 15 | Roughage | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, sub, Digital drive, Width, Triplet delay. |
+| ID | Table | Frames | ID | Table | Frames |
+| ---: | --- | ---: | ---: | --- | ---: |
+| 8 | Finger Bass | 6 | 16 | Pling Saw | 8 |
+| 9 | Robot Wars | 8 | 17 | Bump Sweep | 8 |
+| 10 | Sawsalito | 5 | 18 | Formantera | 12 |
+| 11 | Throaty | 7 | 19 | Voxonix | 11 |
+| 12 | Evil | 33 | 20 | Potassium | 18 |
+| 13 | FM Grit | 10 | 21 | Friction | 11 |
+| 14 | Eat Pulse | 15 | 22 | Bad Signs | 6 |
+| 15 | Roughage | 64 | 23 | Domina7rix | 7 |
 
 `tools/virus_tables.py` writes `dsp/virus_tables.h` from a file with the
 harmonics of the Virus tables. Roughage has 85 waves in the Virus and 64
 frames here.
 
-The editor draws the frame at the current position, and the frames next to
-it behind it. The picture moves when an LFO moves Position.
+</details>
 
-A host cannot automate Table: a change of table while a note plays makes a
-click. A host can automate Position.
-
-## The filter
+### The filter
 
 | Type | Slope | Made with |
 | --- | --- | --- |
@@ -219,7 +242,7 @@ does not make the filter unstable.
 | **Env** | -100 % to +100 % | How far the filter envelope moves the cutoff. 100 % is 6 octaves. A negative value moves it down. |
 | **Key** | 0 % to 100 % | Key follow. At 100 % the cutoff moves one octave for each octave of the note. |
 
-### The sub oscillator
+#### The sub oscillator
 
 The sub oscillator plays the note of the step 0, 1 or 2 octaves down, as a
 sine, a triangle or a square. It follows the amp envelope and then joins the
@@ -238,7 +261,7 @@ at the octave of the note and do not cancel.
 | **Octave** | 0, -1, -2 | Octaves below the note. |
 | **Level** | 0 % to 100 % | At 0 % the sub oscillator is off. |
 
-### The pitch envelope
+#### The pitch envelope
 
 The pitch envelope moves Osc 1 and Osc 2 at the start of a note and falls to
 0 on an exponential curve. It gives a note a click or a thump. A slide does
@@ -249,7 +272,7 @@ not start it.
 | **Amount** | -24 to +24 semitones | Where the pitch starts, from the note. |
 | **Decay** | 1 ms to 1 s | The time to 0.1 % of the way. |
 
-## The envelopes
+### The envelopes
 
 The amp envelope sets the level. The filter envelope moves the cutoff. Both
 have the same four controls.
@@ -266,18 +289,13 @@ time is the time to 0.1 % of the way. A new step starts the attack from the
 current level. The shortest attack is 0.5 ms and not 0, so a note does not
 start with a click.
 
-## Drive
+### Drive
 
 Drive comes after the amplifier, so a loud part of a note gets more
 distortion than its tail. **Amount** sets how strong the process is. **Mix**
 sets the share of the processed signal. **Tone** is a low-pass filter of
 12 dB per octave after the drive, from 200 Hz to 20 kHz. It takes away the
 hard top that a drive process adds. At 20 kHz it is off.
-
-The processes follow the Distortion of the Access Virus, as documented in
-[Pathogen FX](https://github.com/HelgeSverre/pathogen-fx). Bassliner uses the
-laws that are formulas. It does not use the four curve tables from the Virus
-ROM: Light, Soft and Hard are new curves with the same idea.
 
 | No. | Type | What it does |
 | --- | --- | --- |
@@ -290,21 +308,9 @@ ROM: Light, Soft and Hard are new curves with the same idea.
 | 6 | Bits | Rounds the signal to steps. |
 | 7 | Rate | Holds each sample for some time. |
 
-How Amount works for each process, with Amount as a number `a` from 0 to 1:
+See the [drive equations](#dsp) for how **Amount** changes each process.
 
-| Type | Law |
-| --- | --- |
-| Light, Soft, Hard | `drive` goes from 1 to 8 on an exponential scale. `y = shape(drive * x) * level`. `level` goes down while `drive` goes up, so the loudness stays about the same. |
-| Digital | `gain` goes from 1 to 60 on an exponential scale. `y = clamp(gain * x, -1, 1) * level`. |
-| Rectify | The gain of the positive half goes from +2 at `a = 0`, through +1 at 0.25 and 0 at 0.5, to -2 at 1. The negative half keeps its gain. At 0.5 only the negative half is left; at 1 the wave is folded to one side and is an octave higher. A high-pass filter at 20 Hz removes the DC. |
-| Bits | The step size goes from 1/256 of full scale to 1/4 of full scale on an exponential scale: from 256 levels to 4 levels. |
-| Rate | The signal is sampled again at a rate from 48 kHz down to 400 Hz on an exponential scale. The rate is in Hz, so the sound is the same at every host sample rate. |
-
-At Amount 0, Light, Soft, Hard and Digital change the signal very little.
-Rectify at 0 already doubles the positive half; that is how the Virus does
-it, and it is the reason to use Rectify at a low Amount.
-
-## Width
+### Width
 
 Width makes the sound above 200 Hz wide. The plugin takes that part of the
 signal, sends it through two short delays whose times move slowly, and uses
@@ -313,23 +319,11 @@ channel and taken from the right. The sum of the channels is the same as at
 Width 0, so the sound does not change in mono, and the bass below 200 Hz
 and the sub oscillator stay in the centre.
 
-## The delay
+### The delay
 
 The input is the sum of both channels. The first repeat comes from the left,
 the second from the right, and so on. The time is always a note length at the
 tempo of the host.
-
-```
-in --+--> [ high-pass, low-pass ] --> [ delay L ] --+--> left
-     ^                                              |
-     |                                              v
-     +------------- feedback <------------- [ delay R ] --> right
-```
-
-Both delays have the same length, which is Time. In front of the left delay
-are a high-pass filter at Low cut and a low-pass filter at 8 kHz. So every
-repeat, also the first one, has lost its low end and does not fight with the
-bass itself. The path from the right delay back has the Feedback gain.
 
 | Control | Range | What it does |
 | --- | --- | --- |
@@ -338,27 +332,12 @@ bass itself. The path from the right delay back has the Feedback gain.
 | **Low cut** | 20 Hz to 2 kHz | Removes the low end of the repeats. |
 | **Mix** | 0 % to 100 % | The level of the repeats. The direct signal always has its full level. |
 
-### Delay presets
+See [presets and state](#presets-and-state) for the eight delay presets.
 
-A delay preset sets the four controls. It is not a parameter: the editor
-shows the name of the preset whose values are set, and "Custom" for other
-values.
+### The LFOs
 
-| Preset | Time | Feedback | Low cut | Mix | Use |
-| --- | --- | --- | --- | --- | --- |
-| Off | 1/8 | 0 % | 250 Hz | 0 % | No delay. |
-| Trance 3/16 | 3/16 | 38 % | 300 Hz | 18 % | The classic dotted delay. |
-| Wide 1/8 | 1/8 | 30 % | 300 Hz | 15 % | Even repeats, left and right. |
-| Offbeat 1/4 | 1/4 | 45 % | 400 Hz | 20 % | Long repeats for a slow pattern. |
-| Triplet | 1/8T | 35 % | 300 Hz | 16 % | For a triplet pattern. |
-| Midbass slap | 1/16 | 12 % | 600 Hz | 14 % | One short repeat that makes a midbass wider. |
-| Midbass room | 1/32 | 25 % | 800 Hz | 10 % | A very short delay, close to a small room. |
-| Dub 3/8 | 3/8 | 55 % | 500 Hz | 22 % | Long and dense. |
-
-## The LFOs
-
-There are three LFOs with the same controls. The editor shows one at a time;
-a tab selects it.
+There are three LFOs with the same controls. The editor shows one at a time.
+Select one with its tab.
 
 | Control | Values | What it does |
 | --- | --- | --- |
@@ -370,7 +349,7 @@ a tab selects it.
 | **Destination 1, 2** | See the next table | What the LFO moves. |
 | **Amount 1, 2** | -100 % to +100 % | How far it moves it. |
 
-### Destinations
+#### Destinations
 
 The LFO goes from -1 to +1. The table gives the change at +1 with an Amount
 of 100 %. A value that leaves the range of its control stops at the end of
@@ -392,7 +371,7 @@ the range.
 
 A host can automate the amounts. It cannot automate the destinations.
 
-### How an LFO is connected
+#### How an LFO is connected
 
 - Drag an LFO tab to a knob. The knob gets the first free destination of
   that LFO, with an Amount of +50 %.
@@ -408,73 +387,156 @@ A host can automate the amounts. It cannot automate the destinations.
 - An LFO with two destinations takes no third one. The pointer shows that
   the drop is not possible.
 
-## The header and the presets
+See [dragging an LFO](docs/screenshots/bassliner-drag.png) and [the destination list](docs/screenshots/bassliner-list.png). The [parameter map](#parameters-and-automation) lists every automation lane.
 
-| Control | What it does |
+## How it works
+
+### Signal path
+
+```text
+MIDI note --> sequencer --> pitch, gate, slide and accent
+                               |
+        Osc 1 --+              v
+                +--> Filter --> Amp --> Drive --> Tone --+--> Width --> Delay --> Volume --> out
+        Osc 2 --+       ^        ^                       |
+                        |        |                       |
+                  Filter env   Amp env                   |
+                                 |                       |
+        Sub ------------------> Amp ---------------------+
+
+Pitch env --> Osc 1 and Osc 2
+LFO 1, LFO 2, LFO 3 --> two destinations each
+```
+
+There is one voice. The oscillators, the filter, the amplifier and the drive
+are mono. Width and the delay make the signal stereo.
+
+### Limits
+
+- The envelopes have no curve control: attack is linear, decay and release
+  are exponential.
+- The pitch bend range is 2 semitones.
+- The wavetables are fixed: the plugin loads no wavetable files.
+- The editor is 1240 by 934 units at 100 %.
+
+### Repository layout
+
+<details>
+<summary>Signal processing, editor and source files</summary>
+
+| Path | Content |
 | --- | --- |
-| **Preset** | The name of the preset. A click opens the list. The arrows select the previous and the next preset. "Custom" shows after a change. |
-| **Size** | The editor size: 100 %, 150 % or 200 %. |
+| `dsp/oscillator.h` | Saw, square and triangle. |
+| `dsp/wavetable.h` | The tables, the sizes for high notes, and the reader. |
+| `dsp/virus_tables.h` | The harmonics of the Virus tables. `tools/virus_tables.py` writes it. |
+| `dsp/filter.h` | The ladder filter and the state-variable filter. |
+| `dsp/envelope.h` | The envelope. |
+| `dsp/drive.h` | The seven drive processes. |
+| `dsp/delay.h` | The ping-pong delay. |
+| `dsp/lfo.h` | The LFO and the list of destinations. |
+| `plugin/Parameters.hpp` | The parameter list of this file. |
+| `plugin/Pattern.hpp` | The steps and their text form. |
+| `plugin/Presets.hpp` | The factory presets and the delay presets. |
+| `plugin/BasslinerSequencer.hpp` | The timing of the steps, and the keys. |
+| `plugin/BasslinerDSP.hpp` | The voice: the signal path of this file. |
+| `plugin/BasslinerPlugin.cpp` | The DPF plugin. |
+| `plugin/BasslinerShared.hpp` | What the plugin shows to the editor, and the state keys. |
+| `plugin/BasslinerUIModel.hpp` | The geometry and the text of the editor. |
+| `plugin/BasslinerUI.cpp` | The editor. |
+| `plugin/ui/` | Drawing and pointer code that the editor shares with the other plugins. |
+| `tests/` | One test program for each area. |
+| `tools/` | `install.cmake`, `warnings.cmake`, `patch_dpf.py`, `screenshots.sh`. |
+| `assets/ui/runtime/` | The fonts of the editor. |
+| `docs/screenshots/` | Pictures of the editor, made by `just screenshots`. |
 
-Bassliner is an instrument, so it has no Bypass.
+</details>
 
-The editor has no state for the preset name. It shows the name of the preset
-whose values and pattern are set, and "Custom" for other values.
+<details>
+<summary>How the editor handles LFO assignment</summary>
 
-A preset sets every parameter and the pattern. The presets:
+The editor is one NanoVG canvas in one DGL widget, as in the other plugins.
+DPF is at revision `4238e1c7`. DGL has no drag-and-drop between controls and
+no control library that the editor uses: the editor gets pointer events and
+draws everything itself. So the LFO drag is a state of the editor.
 
-| No. | Preset | Pattern | Sound |
-| --- | --- | --- | --- |
-| 0 | Init | A note on every step | One saw, filter open. |
-| 1 | Offbeat classic | A note on the second eighth of each beat | Saw and square an octave apart, short filter envelope. |
-| 2 | Rolling midbass | Three sixteenths after each beat | Two saws, Rectify, Midbass slap delay. |
-| 3 | Triplet bass | Triplets, with a rest on the beat | Square, Low-pass 24 dB with resonance. |
-| 4 | Gallop | An eighth and two sixteenths | Saw, Hard drive. |
-| 5 | Octave jumper | Sixteenths that jump an octave | Saw and square, Trance 3/16 delay. |
-| 6 | Growl | Three sixteenths after each beat | Throaty table with a triangle an octave down, Hard drive. LFO 1 goes through the table in each step, LFO 2 moves Cutoff. |
-| 7 | Sub and click | A note on the second eighth of each beat | Triangle, very short filter envelope. |
-| 8 | Rolling octave | Three sixteenths after each beat, two of them an octave up | Two saws, Light drive. |
-| 9 | Offbeat lift | Two offbeat notes, then three sixteenths that go up an octave | Saw and square, Offbeat 1/4 delay. |
-| 10 | Skip roll | Two offbeat notes, two sixteenths and a rest | Narrow square, Low-pass 12 dB, Midbass slap delay. |
-| 11 | Acid seventh | Sixteenths with a low octave, a minor seventh and a fifth | Saw, high resonance, Soft drive, Trance 3/16 delay. |
-| 12 | Minor climb | A minor chord that goes up into the next octave | Saw and square, Low-pass 12 dB, Trance 3/16 delay. |
-| 13 | Wide arp | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Wide 1/8 delay. |
-| 14 | Low drop | Two low notes, then the key, with a rest at the end of each half bar | Square with a triangle an octave down, Hard drive. |
-| 15 | Top hop | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, Digital drive, Triplet delay. |
-| 16 | Ramp roll | Sixteenths that get longer and louder through each beat | Two saws, sub, Soft drive. |
-| 17 | Dotted push | A note on every third sixteenth, then two short notes an octave up; 12 steps | Square and saw, sub, Wide 1/8 delay. |
-| 18 | Three three two | Three, three and two sixteenths, two times; the last note has a slide into it | Two saws, Low-pass 12 dB, sub, Light drive, Midbass slap delay. |
-| 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key; the low note slides up | Resonant table, sub, LFO 1 on Position, Width, Trance 3/16 delay. |
-| 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, sub, Hard drive, Offbeat 1/4 delay. |
-| 21 | Rolling line | Sixteenths around the key: a tone down, an octave down, the key, a tone up | Two saws, sub, Soft drive, Width. |
-| 22 | Third drop | Three sixteenths after each beat, with a minor third down | Finger Bass table, sub, Light drive, Width. |
-| 23 | Fourth hit | Sixteenths with a fourth on step 6 and a high fourth on step 12; 12 steps | Square and saw, sub, Trance 3/16 delay. |
-| 24 | Low and high | The key an octave down on every other sixteenth, and a line above it | Two saws an octave apart, Low-pass 12 dB, sub, Width, Trance 3/16 delay. |
-| 25 | Five roll | The key, a minor seventh that slides to a minor third; 5 steps | FM Grit table and a saw, sub, Width, Wide 1/8 delay. |
-| 26 | Minor acid | A line of one bar in a minor key; four slides | Saw, high resonance, Hard drive, strong accents, Offbeat 1/4 delay. |
+1. `onMouse` with a press on an LFO tab stores the tab and the position. It
+   is a click until the pointer moves 4 units.
+2. `onMotion` then starts the drag. The editor draws a small box with the
+   LFO number at the pointer. It asks the layout model which knob is under
+   the pointer, and outlines that knob.
+3. The cursor shows the result: `Window::setCursor(kMouseCursorHand)` over a
+   knob that can take the LFO, `kMouseCursorNotAllowed` when both
+   destinations of the LFO are in use.
+4. `onMouse` with a release over a knob sets two parameters: the destination
+   and its amount. Each change is between `editParameter(index, true)` and
+   `editParameter(index, false)`, so the host records it as one user action.
+5. A release at another place ends the drag and changes nothing. Escape does
+   the same.
 
-The presets are made for keys from E1 to A1 (41 to 55 Hz). In the presets
-the sub oscillator is at the octave of the note: it is the first harmonic
-of the bass. All presets have about the same loudness.
+The window keeps the pointer while a button is down, on all three systems, so
+the drag does not break when the pointer leaves the window:
 
-Presets 8 to 15 have patterns after the Trance bank of HY-SeqCollection2
-by HY-Plugins, with changes.
+| System | Why the window keeps the pointer |
+| --- | --- |
+| macOS | AppKit sends the drag and the release to the view that got the press. |
+| Windows | pugl calls `SetCapture` for the time that a button is down (`pugl-upstream/src/win.c`). |
+| Linux (X11) | The X server gives the window the pointer for the time that a button is down. |
 
-Presets 16 to 20 have patterns after the factory bank of HY-SEQ32 by
-HY-Plugins, with changes. A rise of the velocity there is an accent here.
+The connections are parameters. Nothing else stores them, so a host session,
+a preset and an undo in the host keep them with no extra code.
 
-Presets 21 to 26 have patterns after the Aequor Sound basses and the Acid
-bank of HY-SeqCollection2, with changes. The notes are moved so that the
-main note of the line is the held key.
+The geometry and the hit tests go into `plugin/BasslinerUIModel.hpp`, as in
+the other plugins. A test can then check without a window which knob a drop
+lands on, and which destination it gets.
 
-## Parameters
+</details>
 
-A host can automate a parameter unless the last column says No. The number
-is the index of the parameter in the plugin. A session stores it, so the
-numbers do not change between versions: a new parameter goes to the end. The
-symbol is the name in LV2.
+## Build
 
-| No. | Name | Symbol | Range | Default | Automation |
-| --- | --- | --- | --- | --- | --- |
+Install CMake 3.15 or newer, Ninja, a C++17 compiler, Python 3, Git and
+[`just`](https://github.com/casey/just). The first CMake run downloads the
+pinned DPF revision. On Windows, use MinGW-w64 and PowerShell. On Debian and
+Ubuntu, install `pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libgl1-mesa-dev libdbus-1-dev`.
+
+```sh
+just build
+just test
+```
+
+The bundles go to `output/`. Run `just install` to copy them to the
+[plugin folders](#install) or `just ui` to hear the pattern with A1 held.
+
+<details>
+<summary>Commands and validation</summary>
+
+| Command | What it does |
+| --- | --- |
+| `just build` | Builds everything. The bundles go to `output/`. |
+| `just test` | Builds and runs the tests. They need no window and no DPF. |
+| `just warnings` | A strict compiler warning pass over the headers. |
+| `just install` | Copies the bundles to the plugin folders of the current user. |
+| `just ui` | Opens the standalone editor. It holds the key A1, so the pattern plays. |
+| `just screenshots` | Writes a picture of every editor state to `docs/screenshots/`. |
+| `just validate` | Validate LV2 on macOS and Linux. On macOS, also install and run `auval`. |
+| `just validate-hosts` | `pluginval` and `clap-validator`, when they are installed. |
+
+</details>
+
+## References
+
+[Parameters and automation](#parameters-and-automation) · [MIDI](#midi) · [Presets and state](#presets-and-state) · [DSP](#dsp) · [Sources](#sources)
+
+### Parameters and automation
+
+Each ID is a stable parameter index. The key is the LV2 symbol. A host can
+automate **Position** and the LFO amounts. The wavetable selector and the six
+LFO destinations are excluded from automation. The defaults match **Init**.
+
+<details>
+<summary>All 72 parameters</summary>
+
+| ID | Parameter | Key | Range or values | Default | Automation |
+| ---: | --- | --- | --- | --- | --- |
 | 0 | Sequencer | `seq` | 0 = Off, 1 = On | 1 = On | Yes |
 | 1 | Seq Rate | `seq_rate` | 0 = 1/4, 1 = 1/8, 2 = 1/8T, 3 = 1/16, 4 = 1/16T, 5 = 1/32 | 3 = 1/16 | Yes |
 | 2 | Seq Steps | `seq_steps` | 1 to 16 | 16 | Yes |
@@ -548,18 +610,9 @@ symbol is the name in LV2.
 | 70 | Slide Time | `slide_time` | 5 to 1000 ms, logarithmic | 150 | Yes |
 | 71 | Accent | `accent` | 0 to 100 % | 50 | Yes |
 
-The defaults are the Init preset.
+</details>
 
-### State
-
-The state holds what is not a parameter.
-
-| Key | Content |
-| --- | --- |
-| `ui_scale` | The editor size in percent: 100, 150 or 200. |
-| `pattern` | The 16 steps as text. For each step: `0` for a rest or `1` for a note, the offset plus 12 as two digits, the octave plus 2 as one digit, the gate in percent as three digits, and one digit for the marks: 1 for Slide plus 2 for Accent. Text without the last digit, as version 0.1.0 wrote it, also loads. |
-
-## MIDI
+### MIDI
 
 | Message | Effect |
 | --- | --- |
@@ -570,107 +623,154 @@ The state holds what is not a parameter.
 
 The plugin reads notes on all channels. Other messages have no effect.
 
-## How the editor is made
+### Presets and state
 
-The editor is one NanoVG canvas in one DGL widget, as in the other plugins.
-DPF is at revision `4238e1c7`. DGL has no drag-and-drop between controls and
-no control library that the editor uses: the editor gets pointer events and
-draws everything itself. So the LFO drag is a state of the editor.
+A preset loads the sound and all 16 steps. Try keys from E1 to A1 (41–55 Hz).
+The session stores the pattern and editor size alongside the parameters.
 
-1. `onMouse` with a press on an LFO tab stores the tab and the position. It
-   is a click until the pointer moves 4 units.
-2. `onMotion` then starts the drag. The editor draws a small box with the
-   LFO number at the pointer. It asks the layout model which knob is under
-   the pointer, and outlines that knob.
-3. The cursor shows the result: `Window::setCursor(kMouseCursorHand)` over a
-   knob that can take the LFO, `kMouseCursorNotAllowed` when both
-   destinations of the LFO are in use.
-4. `onMouse` with a release over a knob sets two parameters: the destination
-   and its amount. Each change is between `editParameter(index, true)` and
-   `editParameter(index, false)`, so the host records it as one user action.
-5. A release at another place ends the drag and changes nothing. Escape does
-   the same.
+<details>
+<summary>All 27 factory presets</summary>
 
-The window keeps the pointer while a button is down, on all three systems, so
-the drag does not break when the pointer leaves the window:
+| No. | Preset | Pattern | Sound |
+| --- | --- | --- | --- |
+| 0 | Init | A note on every step | One saw, filter open. |
+| 1 | Offbeat classic | A note on the second eighth of each beat | Saw and square an octave apart, short filter envelope. |
+| 2 | Rolling midbass | Three sixteenths after each beat | Two saws, Rectify, Midbass slap delay. |
+| 3 | Triplet bass | Triplets, with a rest on the beat | Square, Low-pass 24 dB with resonance. |
+| 4 | Gallop | An eighth and two sixteenths | Saw, Hard drive. |
+| 5 | Octave jumper | Sixteenths that jump an octave | Saw and square, Trance 3/16 delay. |
+| 6 | Growl | Three sixteenths after each beat | Throaty table with a triangle an octave down, Hard drive. LFO 1 goes through the table in each step, LFO 2 moves Cutoff. |
+| 7 | Sub and click | A note on the second eighth of each beat | Triangle, very short filter envelope. |
+| 8 | Rolling octave | Three sixteenths after each beat, two of them an octave up | Two saws, Light drive. |
+| 9 | Offbeat lift | Two offbeat notes, then three sixteenths that go up an octave | Saw and square, Offbeat 1/4 delay. |
+| 10 | Skip roll | Two offbeat notes, two sixteenths and a rest | Narrow square, Low-pass 12 dB, Midbass slap delay. |
+| 11 | Acid seventh | Sixteenths with a low octave, a minor seventh and a fifth | Saw, high resonance, Soft drive, Trance 3/16 delay. |
+| 12 | Minor climb | A minor chord that goes up into the next octave | Saw and square, Low-pass 12 dB, Trance 3/16 delay. |
+| 13 | Wide arp | A line of one bar over two octaves, in a minor key | Classic table, LFO 1 on Cutoff, Wide 1/8 delay. |
+| 14 | Low drop | Two low notes, then the key, with a rest at the end of each half bar | Square with a triangle an octave down, Hard drive. |
+| 15 | Top hop | Two sixteenths, a rest and a sixteenth, with notes an octave up | Two saws an octave apart, Digital drive, Triplet delay. |
+| 16 | Ramp roll | Sixteenths that get longer and louder through each beat | Two saws, sub, Soft drive. |
+| 17 | Dotted push | A note on every third sixteenth, then two short notes an octave up; 12 steps | Square and saw, sub, Wide 1/8 delay. |
+| 18 | Three three two | Three, three and two sixteenths, two times; the last note has a slide into it | Two saws, Low-pass 12 dB, sub, Light drive, Midbass slap delay. |
+| 19 | Octave weave | Sixteenths: the key, an octave down, an octave up, the key; the low note slides up | Resonant table, sub, LFO 1 on Position, Width, Trance 3/16 delay. |
+| 20 | Phrygian line | Sixteenths with a minor second and a high minor third | Narrow square and saw, resonance, sub, Hard drive, Offbeat 1/4 delay. |
+| 21 | Rolling line | Sixteenths around the key: a tone down, an octave down, the key, a tone up | Two saws, sub, Soft drive, Width. |
+| 22 | Third drop | Three sixteenths after each beat, with a minor third down | Finger Bass table, sub, Light drive, Width. |
+| 23 | Fourth hit | Sixteenths with a fourth on step 6 and a high fourth on step 12; 12 steps | Square and saw, sub, Trance 3/16 delay. |
+| 24 | Low and high | The key an octave down on every other sixteenth, and a line above it | Two saws an octave apart, Low-pass 12 dB, sub, Width, Trance 3/16 delay. |
+| 25 | Five roll | The key, a minor seventh that slides to a minor third; 5 steps | FM Grit table and a saw, sub, Width, Wide 1/8 delay. |
+| 26 | Minor acid | A line of one bar in a minor key; four slides | Saw, high resonance, Hard drive, strong accents, Offbeat 1/4 delay. |
 
-| System | Why the window keeps the pointer |
+Presets 8 to 15 have patterns after the Trance bank of HY-SeqCollection2
+by HY-Plugins, with changes.
+
+Presets 16 to 20 have patterns after the factory bank of HY-SEQ32 by
+HY-Plugins, with changes. A rise of the velocity there is an accent here.
+
+Presets 21 to 26 have patterns after the Aequor Sound basses and the Acid
+bank of HY-SeqCollection2, with changes. The notes are moved so that the
+main note of the line is the held key.
+
+</details>
+
+<details>
+<summary>All eight delay presets</summary>
+
+A delay preset sets the four controls. It is not a parameter: the editor
+shows the name of the preset whose values are set, and "Custom" for other
+values.
+
+| Preset | Time | Feedback | Low cut | Mix | Use |
+| --- | --- | --- | --- | --- | --- |
+| Off | 1/8 | 0 % | 250 Hz | 0 % | No delay. |
+| Trance 3/16 | 3/16 | 38 % | 300 Hz | 18 % | The classic dotted delay. |
+| Wide 1/8 | 1/8 | 30 % | 300 Hz | 15 % | Even repeats, left and right. |
+| Offbeat 1/4 | 1/4 | 45 % | 400 Hz | 20 % | Long repeats for a slow pattern. |
+| Triplet | 1/8T | 35 % | 300 Hz | 16 % | For a triplet pattern. |
+| Midbass slap | 1/16 | 12 % | 600 Hz | 14 % | One short repeat that makes a midbass wider. |
+| Midbass room | 1/32 | 25 % | 800 Hz | 10 % | A very short delay, close to a small room. |
+| Dub 3/8 | 3/8 | 55 % | 500 Hz | 22 % | Long and dense. |
+
+</details>
+
+#### State
+
+The state holds what is not a parameter.
+
+| Key | Content |
 | --- | --- |
-| macOS | AppKit sends the drag and the release to the view that got the press. |
-| Windows | pugl calls `SetCapture` for the time that a button is down (`pugl-upstream/src/win.c`). |
-| Linux (X11) | The X server gives the window the pointer for the time that a button is down. |
+| `ui_scale` | The editor size in percent: 100, 150 or 200. |
+| `pattern` | The 16 steps as text. For each step: `0` for a rest or `1` for a note, the offset plus 12 as two digits, the octave plus 2 as one digit, the gate in percent as three digits, and one digit for the marks: 1 for Slide plus 2 for Accent. Text without the last digit, as version 0.1.0 wrote it, also loads. |
 
-The connections are parameters. Nothing else stores them, so a host session,
-a preset and an undo in the host keep them with no extra code.
+### DSP
 
-The geometry and the hit tests go into `plugin/BasslinerUIModel.hpp`, as in
-the other plugins. A test can then check without a window which knob a drop
-lands on, and which destination it gets.
+The sub oscillator bypasses the filter and drive. The signal stays mono until
+the width stage. Adding the side signal on the left and subtracting it on
+the right preserves the mono sum.
 
-## Using the editor
+<details>
+<summary>Oscillator and wavetable processing</summary>
 
-| To do this | Do this |
+Saw and square use PolyBLEP to reduce aliasing at waveform discontinuities.
+The triangle uses no correction. Bassliner stores each wavetable frame at
+nine harmonic resolutions and selects one according to pitch. Higher notes
+use fewer harmonics.
+
+</details>
+
+<details>
+<summary>Drive equations and gain compensation</summary>
+
+The processes follow the Distortion of the Access Virus, as documented in
+[Pathogen FX](https://github.com/HelgeSverre/pathogen-fx). Bassliner uses the
+laws that are formulas. It does not use the four curve tables from the Virus
+ROM: Light, Soft and Hard are new curves with the same idea.
+
+How Amount works for each process, with Amount as a number `a` from 0 to 1:
+
+| Type | Law |
 | --- | --- |
-| Put a note on a step | Click a row in the tall cell of the step. Drag to set more steps. |
-| Make a step a rest | Click its note, click its number, or click the step with the right button. |
-| Change Semi, Oct or Gate | Drag the cell up or down, or use the wheel. A double click gives the default value. |
-| Set Slide or Accent | Click the cell of the step in the Slide or Accent row. Drag the field next to the name of the row for Slide Time and Accent. |
-| Move the pattern | The two arrows move the steps inside the length of the pattern. Clear makes every step a rest. |
-| Change a knob | Drag up or down, or use the wheel. Shift makes the change finer. A double click gives the default value. |
-| Type a value | Double-click the value below a knob. Enter takes it, Escape leaves it. |
-| Connect an LFO | Drag its tab to a knob. Escape ends the drag. |
+| Light, Soft, Hard | `drive` goes from 1 to 8 on an exponential scale. `y = shape(drive * x) * level`. `level` goes down while `drive` goes up, so the loudness stays about the same. |
+| Digital | `gain` goes from 1 to 60 on an exponential scale. `y = clamp(gain * x, -1, 1) * level`. |
+| Rectify | The gain of the positive half goes from +2 at `a = 0`, through +1 at 0.25 and 0 at 0.5, to -2 at 1. The negative half keeps its gain. At 0.5 only the negative half is left; at 1 the wave is folded to one side and is an octave higher. A high-pass filter at 20 Hz removes the DC. |
+| Bits | The step size goes from 1/256 of full scale to 1/4 of full scale on an exponential scale: from 256 levels to 4 levels. |
+| Rate | The signal is sampled again at a rate from 48 kHz down to 400 Hz on an exponential scale. The rate is in Hz, so the sound is the same at every host sample rate. |
 
-## Build
+At Amount 0, Light, Soft, Hard and Digital change the signal very little.
+Rectify at 0 already doubles the positive half; that is how the Virus does
+it, and it is the reason to use Rectify at a low Amount.
 
-The repository uses [just](https://github.com/casey/just) and CMake. The
-first configure downloads the pinned DPF revision.
+</details>
 
-| Command | What it does |
+<details>
+<summary>Ping-pong delay and feedback filters</summary>
+
+```
+in --+--> [ high-pass, low-pass ] --> [ delay L ] --+--> left
+     ^                                              |
+     |                                              v
+     +------------- feedback <------------- [ delay R ] --> right
+```
+
+Both delays have the same length, which is Time. In front of the left delay
+are a high-pass filter at Low cut and a low-pass filter at 8 kHz. So every
+repeat, also the first one, has lost its low end and does not fight with the
+bass itself. The path from the right delay back has the Feedback gain.
+
+</details>
+
+### Sources
+
+| Source | What it documents |
 | --- | --- |
-| `just build` | Builds everything. The bundles go to `output/`. |
-| `just test` | Builds and runs the tests. They need no window and no DPF. |
-| `just warnings` | A strict compiler warning pass over the headers. |
-| `just install` | Copies the bundles to the plugin folders of the current user. |
-| `just ui` | Opens the standalone editor. It holds the key A1, so the pattern plays. |
-| `just screenshots` | Writes a picture of every editor state to `docs/screenshots/`. |
-| `just validate` | `lv2_validate` and `auval`. |
-| `just validate-hosts` | `pluginval` and `clap-validator`, when they are installed. |
+| [Wavetable generator](dsp/wavetable.h) and [Virus TI frame data](dsp/virus_tables.h) | Formula tables, frame counts and oscillator interpolation. |
+| [Pathogen FX distortion](https://github.com/HelgeSverre/pathogen-fx/blob/main/docs/dsp/distortion.md) | The Access Virus drive processes that informed Bassliner’s drive stage. |
+| [Programs](plugin/Presets.hpp) and [pattern encoding](plugin/Pattern.hpp) | Factory settings and patterns adapted from HY-SeqCollection2, HY-SEQ32 and Aequor Sound. |
+| [Parameter definitions](plugin/Parameters.hpp) | Host symbols, defaults, ranges and automation support. |
+| [Editor design](https://claude.ai/artifact/JNUfay5on1C5XQpjb7PsAj) | Original editor design study. |
 
-## Layout
+## Licence and credits
 
-| Path | Content |
-| --- | --- |
-| `dsp/oscillator.h` | Saw, square and triangle. |
-| `dsp/wavetable.h` | The tables, the sizes for high notes, and the reader. |
-| `dsp/virus_tables.h` | The harmonics of the Virus tables. `tools/virus_tables.py` writes it. |
-| `dsp/filter.h` | The ladder filter and the state-variable filter. |
-| `dsp/envelope.h` | The envelope. |
-| `dsp/drive.h` | The seven drive processes. |
-| `dsp/delay.h` | The ping-pong delay. |
-| `dsp/lfo.h` | The LFO and the list of destinations. |
-| `plugin/Parameters.hpp` | The parameter list of this file. |
-| `plugin/Pattern.hpp` | The steps and their text form. |
-| `plugin/Presets.hpp` | The factory presets and the delay presets. |
-| `plugin/BasslinerSequencer.hpp` | The timing of the steps, and the keys. |
-| `plugin/BasslinerDSP.hpp` | The voice: the signal path of this file. |
-| `plugin/BasslinerPlugin.cpp` | The DPF plugin. |
-| `plugin/BasslinerShared.hpp` | What the plugin shows to the editor, and the state keys. |
-| `plugin/BasslinerUIModel.hpp` | The geometry and the text of the editor. |
-| `plugin/BasslinerUI.cpp` | The editor. |
-| `plugin/ui/` | Drawing and pointer code that the editor shares with the other plugins. |
-| `tests/` | One test program for each area. |
-| `tools/` | `install.cmake`, `warnings.cmake`, `patch_dpf.py`, `screenshots.sh`. |
-| `assets/ui/runtime/` | The fonts of the editor. |
-| `docs/screenshots/` | Pictures of the editor, made by `just screenshots`. |
-
-## Limits
-
-- The envelopes have no curve control: attack is linear, decay and release
-  are exponential.
-- The pitch bend range is 2 semitones.
-- The wavetables are fixed: the plugin loads no wavetable files.
-- The editor is 1240 by 934 units at 100 %.
-
-## Licence
-
-MIT. See [LICENSE](LICENSE).
+Bassliner uses the [MIT licence](LICENSE). [DPF](https://github.com/DISTRHO/DPF)
+uses the ISC licence. [Schibsted Grotesk](assets/ui/ui-font-OFL.txt) and
+[JetBrains Mono](assets/ui/ui-mono-OFL.txt) use the SIL Open Font License.
